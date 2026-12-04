@@ -66,7 +66,9 @@ describe('MeService', () => {
       { hospitalId: 'hosp-1', code: 'BANK', name: 'Bank Transfer' },
     ]);
     prisma.revenueReport.groupBy
-      .mockResolvedValueOnce([{ hospitalId: 'hosp-1', _max: { periodEnd: new Date('2026-01-31') } }])
+      .mockResolvedValueOnce([
+        { hospitalId: 'hosp-1', _max: { periodEnd: new Date('2026-01-31') } },
+      ])
       .mockResolvedValueOnce([]);
     prisma.importBatch.groupBy.mockResolvedValueOnce([]);
 

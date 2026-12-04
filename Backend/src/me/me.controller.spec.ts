@@ -19,9 +19,11 @@ describe('MeController', () => {
     $transaction: jest.fn().mockResolvedValue([[], [], [], []]),
     $queryRaw: jest.fn().mockResolvedValue([]),
     hospital: {
-      findMany: jest.fn().mockResolvedValue([
-        { id: 'hosp-test', code: 'T01', name: 'Test Hospital', currency: 'NGN' },
-      ]),
+      findMany: jest
+        .fn()
+        .mockResolvedValue([
+          { id: 'hosp-test', code: 'T01', name: 'Test Hospital', currency: 'NGN' },
+        ]),
     },
     receivable: {
       groupBy: jest.fn().mockResolvedValue([]),
@@ -31,9 +33,9 @@ describe('MeController', () => {
       findMany: jest.fn().mockResolvedValue([]),
     },
     paymentChannel: {
-      findMany: jest.fn().mockResolvedValue([
-        { hospitalId: 'hosp-test', code: 'BANK', name: 'Bank' },
-      ]),
+      findMany: jest
+        .fn()
+        .mockResolvedValue([{ hospitalId: 'hosp-test', code: 'BANK', name: 'Bank' }]),
     },
     revenueReport: {
       groupBy: jest.fn().mockResolvedValue([]),

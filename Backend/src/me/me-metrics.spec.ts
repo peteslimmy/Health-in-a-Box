@@ -1,5 +1,12 @@
 import { Decimal } from 'decimal.js';
-import { monthFromIndex, monthIndex, nairaText, nextMonths, projectAt, sharePercent } from './me-metrics';
+import {
+  monthFromIndex,
+  monthIndex,
+  nairaText,
+  nextMonths,
+  projectAt,
+  sharePercent,
+} from './me-metrics';
 
 describe('me-metrics', () => {
   describe('monthIndex / monthFromIndex', () => {
