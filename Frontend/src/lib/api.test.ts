@@ -88,7 +88,7 @@ describe('api client', () => {
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
     expect(await api('/auth/logout', { method: 'POST' })).toBeUndefined();
     fetchMock.mockResolvedValueOnce(new Response('a,b', { status: 200, headers: { 'Content-Type': 'text/plain' } }));
-    const blob = await api('/imports/template', { blob: true });
+    const blob = await api<Blob>('/imports/template', { blob: true });
     // Use property checks instead of instanceof to avoid cross-realm issues in jsdom
     expect(blob).toHaveProperty('size', 3);
     expect(blob.type).toBe('text/plain');
