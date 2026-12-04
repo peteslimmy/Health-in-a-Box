@@ -435,3 +435,68 @@ export type InsightItem = {
   link: string;
 };
 export type InsightsResponse = { asAt: string; comparedMonths: { previous: string; latest: string }; count: number; items: InsightItem[] };
+
+export type MeObservation = {
+  area: 'Reporting' | 'Revenue' | 'Service charge' | 'Collections' | 'Receivables';
+  severity: 'info' | 'attention' | 'urgent';
+  title: string;
+  detail: string;
+};
+
+export type MeChannelAmount = { code: string; name: string; amount: string; sharePct: string | null };
+
+export type MeHospital = {
+  hospitalId: string;
+  code: string;
+  name: string;
+  reportedRevenue: string;
+  chargeBase: string;
+  expectedCharge: string;
+  receipts: string;
+  outstanding: string;
+  overdue: string;
+  unallocated: string;
+  yieldPct: string | null;
+  settlementPct: string | null;
+  overdueSharePct: string | null;
+  reportsCount: number;
+  monthsReported: number;
+  lastReportEnd: string | null;
+  daysSinceReport: number | null;
+  late: boolean;
+  topChannel: MeChannelAmount | null;
+  channels: MeChannelAmount[];
+  monthly: Array<{ month: string; reportedRevenue: string; expectedCharge: string; receipts: string }>;
+  forecast: {
+    basis: string;
+    months: string[];
+    reportedRevenue: Array<string | null>;
+    expectedCharge: Array<string | null>;
+    receipts: Array<string | null>;
+  };
+  observations: MeObservation[];
+};
+
+export type MeOverview = {
+  currency: string;
+  asAt: string;
+  months: number;
+  period: { from: string; to: string };
+  totals: {
+    reportedRevenue: string;
+    chargeBase: string;
+    expectedCharge: string;
+    receipts: string;
+    outstanding: string;
+    overdue: string;
+    unallocated: string;
+    yieldPct: string | null;
+    settlementPct: string | null;
+    overdueSharePct: string | null;
+    reportsCount: number;
+    hospitalsReporting: number;
+    hospitalsInScope: number;
+  };
+  hospitals: MeHospital[];
+  channelTotals: MeChannelAmount[];
+};

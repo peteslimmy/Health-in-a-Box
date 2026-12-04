@@ -22,6 +22,7 @@ import { PaymentsModule } from './payments/payments.module';
 import { ReceivablesModule } from './receivables/receivables.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { ReportsModule } from './reports/reports.module';
+import { MeModule } from './me/me.module';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { PermissionsGuard } from './common/guards/permissions.guard';
 import { CorrelationIdMiddleware } from './common/middleware/correlation-id.middleware';
@@ -51,6 +52,7 @@ import { CorrelationIdMiddleware } from './common/middleware/correlation-id.midd
     ReceivablesModule,
     DashboardModule,
     ReportsModule,
+    MeModule,
     AdjustmentsModule,
     WorkQueueModule,
   ],
