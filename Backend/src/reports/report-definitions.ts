@@ -429,10 +429,17 @@ const unallocatedReceipts: ReportDefinition = {
   },
 };
 
-const departmentChannelMatrix: ReportDefinition = {
-  id: 'department-channel-matrix',
-  title: 'Department and channel matrix',
-  description: 'Reported revenue by department (rows) and payment channel (columns).',
+const revenueMatrix = (options: {
+  id: string;
+  title: string;
+  description: string;
+  revenueType: 'COLLECTION' | 'SCHEME';
+  rowLabel: string;
+  note: string;
+}): ReportDefinition => ({
+  id: options.id,
+  title: options.title,
+  description: options.description,
   category: 'Revenue',
   dateBasis: 'Report period (reports wholly inside the range)',
   filters: ['hospitalId', 'from', 'to'],
@@ -447,6 +454,7 @@ const departmentChannelMatrix: ReportDefinition = {
             organizationId: ctx.user.organizationId,
             ...scopeOf(ctx),
             status: 'COMMITTED',
+            revenueType: options.revenueType,
             ...(range?.gte ? { periodStart: { gte: range.gte } } : {}),
             ...(range?.lte ? { periodEnd: { lte: range.lte } } : {}),
           },
@@ -499,7 +507,7 @@ const departmentChannelMatrix: ReportDefinition = {
     return {
       columns: [
         col('hospital', 'Hospital'),
-        col('department', 'Department'),
+        col('department', options.rowLabel),
         ...channels.map((code) => col(`ch_${code}`, code, 'money')),
         col('channelTotal', 'Sum of channels', 'money'),
         col('reported', 'Reported total', 'money'),
@@ -507,10 +515,29 @@ const departmentChannelMatrix: ReportDefinition = {
       rows,
       notes: [
         'Reported revenue as printed by each hospital in its committed reports. It is not verified against patient-level records or bank deposits.',
+        options.note,
       ],
     };
   },
-};
+});
+
+const departmentChannelMatrix = revenueMatrix({
+  id: 'department-channel-matrix',
+  title: 'Department and channel matrix',
+  description: 'Reported revenue by department (rows) and payment channel (columns).',
+  revenueType: 'COLLECTION',
+  rowLabel: 'Department',
+  note: 'Collection reports only; HMO and NHIS bills are in the scheme report.',
+});
+
+const schemeRevenue = revenueMatrix({
+  id: 'scheme-revenue',
+  title: 'Scheme revenue (HMO and NHIS)',
+  description: 'Scheme bills by provider (rows), split into in-patient and out-patient columns.',
+  revenueType: 'SCHEME',
+  rowLabel: 'HMO or NHIS provider',
+  note: 'These are amounts billed to scheme providers, not money received from them.',
+});
 
 const CHARGE_STATUSES = ['POSTED', 'PENDING', 'CANCELLED', 'ALL'];
 
@@ -686,6 +713,7 @@ const hospitalComparison: ReportDefinition = {
       ],
       rows,
       notes: [
+        'Reported revenue includes both collections and scheme (HMO and NHIS) bills.',
         'Revenue, charges and receipts are for the selected period; outstanding and overdue are balances as at today.',
         'Receipts in a period are not payments against that period’s charges; hospitals may settle older balances.',
       ],
@@ -737,6 +765,7 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
   paymentAllocations,
   unallocatedReceipts,
   departmentChannelMatrix,
+  schemeRevenue,
   expectedCharges,
   hospitalComparison,
   reportingStatusReport,

@@ -157,4 +157,23 @@ describe('hospital set-up wizard', () => {
     expect(body.terms).toBeUndefined();
     expect(body).toMatchObject({ activate: false, importNow: false });
   });
+
+  it('asks how commission is set and sends a percentage for each department', async () => {
+    start();
+    await resumeDraft();
+    for (let i = 0; i < 4; i += 1) await next();
+    await userEvent.click(screen.getByRole('radio', { name: /Different percentage per department/ }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /Set the service charge now/ }));
+    await userEvent.type(screen.getByLabelText(/General rate/), '10');
+    await userEvent.type(screen.getByLabelText('Rate for PHARMACY'), '4');
+    await next();
+    expect(screen.getByText('1 of 2 set; general 10%')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Create the hospital' }));
+    await waitFor(() => expect(hoisted.api.mock.calls.some((c) => c[0] === '/hospital-setup/draft-1/commit')).toBe(true));
+    const body = hoisted.api.mock.calls.find((c) => c[0] === '/hospital-setup/draft-1/commit')![1].body;
+    expect(body.hospital).toMatchObject({ commissionMode: 'PER_DEPARTMENT' });
+    expect(body.terms).toMatchObject({ ratePercent: 10 });
+    expect(body.departments[0]).not.toHaveProperty('ratePercent');
+    expect(body.departments[1]).toMatchObject({ code: 'PHARMACY', ratePercent: 4 });
+  });
 });

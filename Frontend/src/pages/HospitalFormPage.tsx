@@ -1,9 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { CommissionModeChoice } from '../components/CommissionModeChoice';
 import { Button, Card, ErrorNotice, Field, Input, Notice, PageHeader, Textarea } from '../components/ui';
 import { api } from '../lib/api';
-import type { Hospital } from '../lib/types';
+import type { CommissionMode, Hospital } from '../lib/types';
 
 export function HospitalFormPage() {
   const navigate = useNavigate();
@@ -18,6 +19,7 @@ export function HospitalFormPage() {
     timezone: 'Africa/Lagos',
     notes: '',
   });
+  const [commissionMode, setCommissionMode] = useState<CommissionMode>('UNIFORM');
   const set = (key: keyof typeof form) => (event: { target: { value: string } }) => setForm((value) => ({ ...value, [key]: event.target.value }));
 
   const create = useMutation({
@@ -34,6 +36,7 @@ export function HospitalFormPage() {
           timezone: form.timezone.trim(),
           paymentTermsDays: Number(form.paymentTermsDays),
           status: 'DRAFT',
+          commissionMode,
         },
       }),
     onSuccess: (hospital) => {
@@ -62,9 +65,12 @@ export function HospitalFormPage() {
           <Field label="Time zone" hint="Business day used for dates">{(id) => <Input id={id} required value={form.timezone} onChange={set('timezone')} />}</Field>
           <div className="sm:col-span-2"><Field label="Address">{(id) => <Input id={id} value={form.address} onChange={set('address')} />}</Field></div>
           <div className="sm:col-span-2"><Field label="Notes">{(id) => <Textarea id={id} rows={3} value={form.notes} onChange={set('notes')} />}</Field></div>
+          <div className="sm:col-span-2">
+            <CommissionModeChoice value={commissionMode} onChange={setCommissionMode} />
+          </div>
           <div className="space-y-3 sm:col-span-2">
             <ErrorNotice error={create.error} />
-            <Notice tone="neutral">Rates and agreements are added after the hospital is created, from the hospital page.</Notice>
+            <Notice tone="neutral">The percentages are entered after the hospital is created, in the Commission section of its page{commissionMode === 'PER_DEPARTMENT' ? ', department by department' : ''}.</Notice>
             <div className="flex gap-2">
               <Button type="submit" loading={create.isPending}>Create hospital</Button>
               <Button variant="secondary" onClick={() => navigate('/hospitals')}>Cancel</Button>

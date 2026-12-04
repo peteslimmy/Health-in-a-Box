@@ -79,6 +79,7 @@ export class ImportsService {
           hospitalId: true,
           status: true,
           kind: true,
+          revenueType: true,
           fileName: true,
           periodStart: true,
           periodEnd: true,
@@ -196,6 +197,16 @@ export class ImportsService {
           : `The file could not be parsed: ${(error as Error).message}`,
       });
     }
+    if (dto.revenueType && pdf?.revenueType && dto.revenueType !== pdf.revenueType) {
+      throw new UnprocessableEntityException({
+        code: 'REVENUE_TYPE_MISMATCH',
+        message:
+          pdf.revenueType === 'SCHEME'
+            ? 'This file looks like an HMO/NHIS scheme bill; choose "Scheme (HMO & NHIS)" as the revenue type'
+            : 'This file looks like a collection report; choose "Collection report" as the revenue type',
+      });
+    }
+    const revenueType = dto.revenueType ?? pdf?.revenueType ?? 'COLLECTION';
     const startText = dto.periodStart ?? pdf?.period?.start;
     const endText = dto.periodEnd ?? pdf?.period?.end;
     if (!startText || !endText) {
@@ -243,12 +254,12 @@ export class ImportsService {
     const loadSetup = () =>
       this.prisma.$transaction([
         this.prisma.department.findMany({
-          where: { hospitalId: hospital.id },
+          where: { hospitalId: hospital.id, kind: revenueType },
           include: { aliases: true },
           orderBy: { code: 'asc' },
         }),
         this.prisma.paymentChannel.findMany({
-          where: { hospitalId: hospital.id, isActive: true },
+          where: { hospitalId: hospital.id, isActive: true, kind: revenueType },
           include: { aliases: true },
           orderBy: { code: 'asc' },
         }),
@@ -284,7 +295,7 @@ export class ImportsService {
           });
         }
         assertHospitalAccess(allowed, hospital.id);
-        await this.addMissingSetup(user, hospital.id, unmatched, departments, channels, setupAdded);
+        await this.addMissingSetup(user, hospital.id, revenueType, unmatched, setupAdded);
         [departments, channels] = await loadSetup();
       }
     }
@@ -313,6 +324,7 @@ export class ImportsService {
           organizationId: user.organizationId,
           hospitalId: hospital.id,
           status: 'COMMITTED',
+          revenueType,
         },
         select: { periodStart: true, periodEnd: true, sourceFileName: true, id: true },
         orderBy: { periodStart: 'asc' },
@@ -323,6 +335,7 @@ export class ImportsService {
           organizationId: user.organizationId,
           hospitalId: hospital.id,
           status: { in: [ImportStatus.READY_TO_COMMIT, ImportStatus.PROCESSING] },
+          revenueType,
         },
         select: { periodStart: true, periodEnd: true, fileName: true, id: true },
         take: 200,
@@ -503,6 +516,7 @@ export class ImportsService {
             organizationId: user.organizationId,
             hospitalId: hospital.id,
             kind: 'REVENUE_REPORT',
+            revenueType,
             status,
             fileName: file.originalname,
             fileKey,
@@ -582,9 +596,8 @@ export class ImportsService {
   private async addMissingSetup(
     user: AuthUser,
     hospitalId: string,
+    kind: 'COLLECTION' | 'SCHEME',
     unmatched: { departments: string[]; channels: string[] },
-    departments: Array<{ code: string }>,
-    channels: Array<{ code: string }>,
     added: { departments: string[]; channels: string[] },
   ) {
     const makeCode = (name: string, taken: Set<string>) => {
@@ -599,12 +612,16 @@ export class ImportsService {
       taken.add(code);
       return code;
     };
-    const takenDepartments = new Set(departments.map((d) => d.code));
-    const takenChannels = new Set(channels.map((c) => c.code));
     await this.prisma.$transaction(async (tx) => {
+      const [departments, channels] = await Promise.all([
+        tx.department.findMany({ where: { hospitalId }, select: { code: true } }),
+        tx.paymentChannel.findMany({ where: { hospitalId }, select: { code: true } }),
+      ]);
+      const takenDepartments = new Set(departments.map((d) => d.code));
+      const takenChannels = new Set(channels.map((c) => c.code));
       for (const name of unmatched.departments.slice(0, 500)) {
         const created = await tx.department.create({
-          data: { hospitalId, code: makeCode(name, takenDepartments), name },
+          data: { hospitalId, code: makeCode(name, takenDepartments), name, kind },
         });
         added.departments.push(created.name);
         await this.audit.record(
@@ -623,7 +640,7 @@ export class ImportsService {
       }
       for (const name of unmatched.channels.slice(0, 50)) {
         const created = await tx.paymentChannel.create({
-          data: { hospitalId, code: makeCode(name, takenChannels), name },
+          data: { hospitalId, code: makeCode(name, takenChannels), name, kind },
         });
         added.channels.push(created.name);
         await this.audit.record(
@@ -762,12 +779,18 @@ export class ImportsService {
   /** Days may have been reported by another upload since this one was checked; existing records are never overwritten. */
   private async assertPeriodStillFree(
     user: AuthUser,
-    batch: { hospitalId: string; periodStart: Date; periodEnd: Date },
+    batch: {
+      hospitalId: string;
+      periodStart: Date;
+      periodEnd: Date;
+      revenueType: 'COLLECTION' | 'SCHEME';
+    },
   ) {
     const alreadyReported = await this.prisma.revenueReport.findFirst({
       where: {
         organizationId: user.organizationId,
         hospitalId: batch.hospitalId,
+        revenueType: batch.revenueType,
         status: 'COMMITTED',
         periodStart: { lte: batch.periodEnd },
         periodEnd: { gte: batch.periodStart },
@@ -914,6 +937,7 @@ export class ImportsService {
       fileName: string | null;
       fileHash: string | null;
       contentFingerprint: string | null;
+      revenueType: 'COLLECTION' | 'SCHEME';
     },
     input: {
       lines: Array<{
@@ -952,6 +976,7 @@ export class ImportsService {
         data: {
           organizationId: user.organizationId,
           hospitalId: batch.hospitalId,
+          revenueType: batch.revenueType,
           periodStart: batch.periodStart,
           periodEnd: batch.periodEnd,
           reportDate,
@@ -1057,12 +1082,19 @@ export class ImportsService {
     return { content, fileName: name, contentType };
   }
 
-  async template(user: AuthUser, hospitalId: string) {
+  async template(
+    user: AuthUser,
+    hospitalId: string,
+    revenueType: 'COLLECTION' | 'SCHEME' = 'COLLECTION',
+  ) {
     const hospital = await this.prisma.hospital.findFirst({
       where: { id: hospitalId, organizationId: user.organizationId },
       include: {
-        departments: { orderBy: { code: 'asc' } },
-        paymentChannels: { where: { isActive: true }, orderBy: { code: 'asc' } },
+        departments: { where: { kind: revenueType }, orderBy: { code: 'asc' } },
+        paymentChannels: {
+          where: { isActive: true, kind: revenueType },
+          orderBy: { code: 'asc' },
+        },
       },
     });
     if (!hospital) throw new NotFoundException('Hospital not found');
@@ -1072,20 +1104,24 @@ export class ImportsService {
       const value = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
       return /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
     };
+    const scheme = revenueType === 'SCHEME';
+    let channelNames = hospital.paymentChannels.map((channel) => channel.name);
+    // A hospital's first scheme bill: offer the usual two columns.
+    if (scheme && channelNames.length === 0) channelNames = ['In patient Bill', 'Out patient Bill'];
     const header = [
-      'Department',
-      ...hospital.paymentChannels.map((channel) => channel.name),
-      'Total Amount',
+      scheme ? 'Name' : 'Department',
+      ...channelNames,
+      scheme ? 'Total Bill' : 'Total Amount',
     ];
     const rows = hospital.departments.map((department) => [
       department.name,
-      ...hospital.paymentChannels.map(() => '0.00'),
+      ...channelNames.map(() => '0.00'),
       '0.00',
     ]);
     const csv = [header, ...rows].map((row) => row.map(escape).join(',')).join('\r\n');
     return {
       // The hospital code is user-entered: keep only filename-safe characters (no header injection).
-      fileName: `revenue-template-${hospital.code.replace(/[^A-Za-z0-9_-]/g, '_')}.csv`,
+      fileName: `${scheme ? 'scheme' : 'revenue'}-template-${hospital.code.replace(/[^A-Za-z0-9_-]/g, '_')}.csv`,
       content: `${csv}\r\n`,
     };
   }

@@ -29,7 +29,7 @@ import {
   hasChannelRule,
   hasStraddlingRule,
   partitionRulesForPeriod,
-  pickRule,
+  pickRuleFor,
 } from './rule-selection';
 
 type RevenueReportWithLines = Prisma.RevenueReportGetPayload<{
@@ -544,6 +544,15 @@ export class ChargeRunsService {
     // as-of is therefore always the end of the charged period.
     const asOf = periodEnd;
 
+    const hospital = await this.prisma.hospital.findUnique({
+      where: { id: hospitalId },
+      select: { commissionMode: true, commissionModeSince: true },
+    });
+    const perDepartmentFrom =
+      hospital?.commissionMode === 'PER_DEPARTMENT'
+        ? (hospital.commissionModeSince?.getTime() ?? 0)
+        : null;
+
     const [channels, rules] = await Promise.all([
       this.prisma.paymentChannel.findMany({
         where: { hospitalId },
@@ -582,12 +591,23 @@ export class ChargeRunsService {
         report.periodEnd,
       );
       const ruleLookup = buildRuleLookup(covering);
+      const perDepartment =
+        perDepartmentFrom !== null && report.periodStart.getTime() >= perDepartmentFrom;
+      const schemeDepartments = new Set(
+        report.lines
+          .filter((line) => line.department.kind === 'SCHEME')
+          .map((line) => line.departmentId),
+      );
       const missingMessage = (scope: string, channelId: string | null, departmentId: string) =>
         `No active rule for ${scope} covering ${dateOnly(report.periodStart)} to ${dateOnly(
           report.periodEnd,
         )}${
           hasStraddlingRule(straddling, departmentId, channelId)
             ? ' (a rule changes inside this period; split the report by period)'
+            : ''
+        }${
+          perDepartment && !schemeDepartments.has(departmentId)
+            ? ". This hospital charges per department: set this department's percentage on the hospital page"
             : ''
         }`;
 
@@ -634,7 +654,11 @@ export class ChargeRunsService {
                 details: [{ field: 'amountsJson', code: 'CHANNEL_NOT_CONFIGURED' }],
               });
             }
-            const rule = pickRule(ruleLookup, department.id, entry.channel.id);
+            const rule = pickRuleFor(
+              ruleLookup,
+              { departmentId: department.id, scheme: department.kind === 'SCHEME', perDepartment },
+              entry.channel.id,
+            );
             if (!rule) {
               missingRules.push({
                 field: 'rules',
@@ -686,7 +710,11 @@ export class ChargeRunsService {
             ? money(revenueLine.channelTotal)
             : money(revenueLine.reportedTotal);
           if (reportedTotal.lte(0)) continue;
-          const rule = pickRule(ruleLookup, department.id, null);
+          const rule = pickRuleFor(
+            ruleLookup,
+            { departmentId: department.id, scheme: department.kind === 'SCHEME', perDepartment },
+            null,
+          );
           if (!rule) {
             missingRules.push({
               field: 'rules',

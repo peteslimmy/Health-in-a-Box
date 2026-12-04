@@ -22,8 +22,8 @@ const pct = (part: Decimal, whole: Decimal) =>
   whole.gt(0) ? part.div(whole).times(100).toFixed(1) : null;
 const sortDesc = (a: Decimal, b: Decimal) => b.comparedTo(a);
 
-/** Committed revenue lines in scope, with their department and hospital. */
-async function revenueLines(ctx: ReportContext) {
+/** Committed revenue lines in scope, with their department and hospital. Null reads both types. */
+async function revenueLines(ctx: ReportContext, revenueType: 'COLLECTION' | null = 'COLLECTION') {
   const range = dateRange(ctx);
   return capped(
     await ctx.prisma.revenueLine.findMany({
@@ -32,6 +32,7 @@ async function revenueLines(ctx: ReportContext) {
           organizationId: ctx.user.organizationId,
           ...scopeOf(ctx),
           status: 'COMMITTED',
+          ...(revenueType ? { revenueType } : {}),
           ...(range?.gte ? { periodStart: { gte: range.gte } } : {}),
           ...(range?.lte ? { periodEnd: { lte: range.lte } } : {}),
         },
@@ -47,6 +48,9 @@ async function revenueLines(ctx: ReportContext) {
 
 const REVENUE_NOTE =
   'Reported revenue as printed by each hospital in its committed reports; not verified against patient-level records or bank deposits.';
+const COLLECTIONS_ONLY = 'Collection reports only; HMO and NHIS bills are in the scheme report.';
+const BOTH_TYPES = 'Reported revenue includes both collections and scheme (HMO and NHIS) bills.';
+const typeLabel = (type: string) => (type === 'SCHEME' ? 'Scheme (HMO & NHIS)' : 'Collections');
 
 const departmentAnalysis: ReportDefinition = {
   id: 'department-revenue',
@@ -88,7 +92,11 @@ const departmentAnalysis: ReportDefinition = {
         col('share', 'Share of total (%)', 'percent'),
       ],
       rows,
-      notes: [REVENUE_NOTE, 'Departments with the same name in different hospitals are combined.'],
+      notes: [
+        REVENUE_NOTE,
+        COLLECTIONS_ONLY,
+        'Departments with the same name in different hospitals are combined.',
+      ],
     };
   },
 };
@@ -127,7 +135,7 @@ const channelAnalysis: ReportDefinition = {
         col('share', 'Share of total (%)', 'percent'),
       ],
       rows,
-      notes: [REVENUE_NOTE],
+      notes: [REVENUE_NOTE, COLLECTIONS_ONLY],
     };
   },
 };
@@ -198,6 +206,7 @@ const concentration: ReportDefinition = {
       rows,
       notes: [
         REVENUE_NOTE,
+        BOTH_TYPES,
         'Hospitals are ordered by reported revenue; the cumulative share shows how few hospitals carry most of it.',
       ],
     };
@@ -233,6 +242,7 @@ const revenueRegister: ReportDefinition = {
     return {
       columns: [
         col('hospital', 'Hospital'),
+        col('type', 'Revenue type'),
         col('start', 'Period start', 'date'),
         col('end', 'Period end', 'date'),
         col('days', 'Days covered', 'int'),
@@ -244,6 +254,7 @@ const revenueRegister: ReportDefinition = {
       ],
       rows: reports.map((r) => ({
         hospital: hospitalLabel(r.hospital),
+        type: typeLabel(r.revenueType),
         start: iso(r.periodStart),
         end: iso(r.periodEnd),
         variance: r.varianceApprovedAt ? `Yes, ${iso(r.varianceApprovedAt)}` : '',
@@ -294,6 +305,7 @@ const submissionRegister: ReportDefinition = {
         col('uploaded', 'Uploaded', 'date'),
         col('hospital', 'Hospital'),
         col('file', 'File'),
+        col('type', 'Revenue type'),
         col('start', 'Period start', 'date'),
         col('end', 'Period end', 'date'),
         col('status', 'Status'),
@@ -308,6 +320,7 @@ const submissionRegister: ReportDefinition = {
           uploaded: iso(b.createdAt),
           hospital: hospitalLabel(b.hospital),
           file: b.fileName ?? '',
+          type: typeLabel(b.revenueType),
           start: iso(b.periodStart),
           end: iso(b.periodEnd),
           status: b.status.replace(/_/g, ' ').toLowerCase(),
@@ -396,7 +409,7 @@ const variance: ReportDefinition = {
   requires: [],
   totals: ['reported', 'channels', 'variance'],
   async run(ctx) {
-    const lines = (await revenueLines(ctx)).filter((l) => !dec(l.variance).isZero());
+    const lines = (await revenueLines(ctx, null)).filter((l) => !dec(l.variance).isZero());
     return {
       columns: [
         col('hospital', 'Hospital'),
@@ -440,15 +453,19 @@ const departmentEarnings: ReportDefinition = {
             periodEnd: dateRange(ctx),
           },
         },
-        include: { department: { select: { name: true } } },
+        include: { department: { select: { name: true, kind: true } } },
         take: MAX_REPORT_ROWS + 1,
       }),
     );
-    const grouped = new Map<string, { label: string; base: Decimal; charge: Decimal }>();
+    const grouped = new Map<
+      string,
+      { label: string; type: string; base: Decimal; charge: Decimal }
+    >();
     for (const line of lines) {
-      const key = line.department.name.trim().toUpperCase();
+      const key = `${line.department.kind}|${line.department.name.trim().toUpperCase()}`;
       const entry = grouped.get(key) ?? {
         label: line.department.name,
+        type: typeLabel(line.department.kind),
         base: zero(),
         charge: zero(),
       };
@@ -459,7 +476,8 @@ const departmentEarnings: ReportDefinition = {
     const total = [...grouped.values()].reduce((t, e) => t.plus(e.charge), zero());
     return {
       columns: [
-        col('department', 'Department'),
+        col('department', 'Department or provider'),
+        col('type', 'Revenue type'),
         col('base', 'Revenue base', 'money'),
         col('charge', 'Service charge', 'money'),
         col('share', 'Share of charges (%)', 'percent'),
@@ -469,6 +487,7 @@ const departmentEarnings: ReportDefinition = {
         .sort((a, b) => sortDesc(a.charge, b.charge))
         .map((e) => ({
           department: e.label,
+          type: e.type,
           base: moneyString(e.base),
           charge: moneyString(e.charge),
           share: pct(e.charge, total),

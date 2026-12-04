@@ -44,8 +44,13 @@ export class ImportsController {
     @CurrentUser() user: AuthUser,
     @Query('hospitalId', new ParseUUIDPipe()) hospitalId: string,
     @Res() res: Response,
+    @Query('revenueType') revenueType?: string,
   ) {
-    const result = await this.imports.template(user, hospitalId);
+    const result = await this.imports.template(
+      user,
+      hospitalId,
+      revenueType === 'SCHEME' ? 'SCHEME' : 'COLLECTION',
+    );
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="${result.fileName}"`);
     res.send(result.content);

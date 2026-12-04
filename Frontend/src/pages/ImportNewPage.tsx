@@ -3,10 +3,10 @@ import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useUser } from '../auth/AuthContext';
 import { HospitalSelect } from '../components/HospitalSelect';
-import { Button, Card, ErrorNotice, Field, Input, Notice, PageHeader } from '../components/ui';
+import { Button, Card, ErrorNotice, Field, Input, Notice, PageHeader, Select } from '../components/ui';
 import { api } from '../lib/api';
 import { can } from '../lib/permissions';
-import type { ImportBatch } from '../lib/types';
+import type { ImportBatch, RevenueType } from '../lib/types';
 
 const MAX_BYTES = 15 * 1024 * 1024;
 
@@ -15,6 +15,7 @@ export function ImportNewPage() {
   const user = useUser();
   const queryClient = useQueryClient();
   const [hospitalId, setHospitalId] = useState('');
+  const [revenueType, setRevenueType] = useState<RevenueType>('COLLECTION');
   const [periodStart, setPeriodStart] = useState('');
   const [periodEnd, setPeriodEnd] = useState('');
   const [file, setFile] = useState<File | null>(null);
@@ -28,6 +29,7 @@ export function ImportNewPage() {
     mutationFn: () => {
       const form = new FormData();
       form.set('hospitalId', hospitalId);
+      form.set('revenueType', revenueType);
       if (periodStart) form.set('periodStart', periodStart);
       if (periodEnd) form.set('periodEnd', periodEnd);
       if (createMissing) form.set('createMissing', 'true');
@@ -43,11 +45,11 @@ export function ImportNewPage() {
 
   const template = useMutation({
     mutationFn: async () => {
-      const blob = await api<Blob>('/imports/template', { query: { hospitalId }, blob: true });
+      const blob = await api<Blob>('/imports/template', { query: { hospitalId, revenueType }, blob: true });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = 'revenue-template.csv';
+      link.download = revenueType === 'SCHEME' ? 'scheme-template.csv' : 'revenue-template.csv';
       link.click();
       URL.revokeObjectURL(url);
     },
@@ -78,12 +80,25 @@ export function ImportNewPage() {
     <div>
       <PageHeader
         title="New revenue import"
-        subtitle="Upload the daily or periodic collection report as a PDF, or a CSV/XLSX export. Only the financial table is read; every total is re-added and checked before anything can be committed."
+        subtitle="Upload a collection report or a scheme (HMO & NHIS) bill as a PDF, or a CSV/XLSX export. Only the financial table is read; every total is re-added and checked before anything can be committed."
       />
       <Card>
         <form onSubmit={submit} className="grid max-w-3xl gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <Field label="Hospital">{(id) => <HospitalSelect id={id} required value={hospitalId} onChange={setHospitalId} />}</Field>
+          </div>
+          <div className="sm:col-span-2">
+            <Field
+              label="Revenue type"
+              hint={revenueType === 'SCHEME' ? 'Bills to HMOs and NHIS, listed by provider. Charged at the hospital general rate.' : 'Money the hospital collected, by department and payment channel.'}
+            >
+              {(id) => (
+                <Select id={id} value={revenueType} onChange={(event) => setRevenueType(event.target.value as RevenueType)}>
+                  <option value="COLLECTION">Collection report</option>
+                  <option value="SCHEME">Scheme (HMO &amp; NHIS)</option>
+                </Select>
+              )}
+            </Field>
           </div>
           <div className="sm:col-span-2">
             <Field label="Report file (.pdf, .csv or .xlsx, up to 15 MB)" error={fileError}>
@@ -118,7 +133,7 @@ export function ImportNewPage() {
             <label className="flex items-start gap-2 text-sm text-slate-700 sm:col-span-2">
               <input type="checkbox" className="mt-1" checked={createMissing} onChange={(event) => setCreateMissing(event.target.checked)} />
               <span>
-                Add departments and payment channels found in this file that the hospital does not have yet.
+                {revenueType === 'SCHEME' ? 'Add scheme providers and columns found in this file that the hospital does not have yet.' : 'Add departments and payment channels found in this file that the hospital does not have yet.'}
                 <span className="block text-xs text-slate-500">Use for a hospital's first upload. Review the list afterwards; each addition is audited.</span>
               </span>
             </label>
@@ -130,6 +145,7 @@ export function ImportNewPage() {
                 <li>Titles, signatures and page furniture are set aside; only the revenue table is read.</li>
                 <li>Every department total, channel total and the grand total are re-added and must tally.</li>
                 <li>Row numbers must run without gaps, and each department must be known to the hospital.</li>
+                <li>Collection reports and scheme bills are tracked separately, so one never blocks the other.</li>
                 <li>Days already uploaded are never overwritten: if earlier reports sit inside this file's period, only the new days are taken; otherwise it is blocked. Skipped days are flagged and need a reason.</li>
               </ul>
               <p className="mt-1">Uploading posts nothing. You will see every result first.</p>

@@ -73,14 +73,14 @@ enum LedgerEntryType {
 }
 
 model Organization {
-  id              String             @id @default(uuid()) @db.Uuid
+  id              String               @id @default(uuid()) @db.Uuid
   name            String
-  slug            String             @unique
-  createdAt       DateTime           @default(now())
-  updatedAt       DateTime           @updatedAt
+  slug            String               @unique
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
   users           User[]
   roles           Role[]
-  hospitals         Hospital[]
+  hospitals       Hospital[]
   refreshSessions RefreshSession[]
   importBatches   ImportBatch[]
   revenueReports  RevenueReport[]
@@ -172,7 +172,7 @@ model HospitalSetupDraft {
   contentType    String
   analysisJson   Json
   status         SetupDraftStatus @default(OPEN)
-  hospitalId       String?          @db.Uuid
+  hospitalId     String?          @db.Uuid
   createdAt      DateTime         @default(now())
   completedAt    DateTime?
   organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -279,15 +279,15 @@ model RolePermission {
 }
 
 model UserRoleAssignment {
-  id             String   @id @default(uuid()) @db.Uuid
-  organizationId String   @db.Uuid
-  userId         String   @db.Uuid
-  roleId         String   @db.Uuid
-  hospitalId       String?  @db.Uuid
-  createdAt      DateTime @default(now())
-  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  role           Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
-  hospital         Hospital?  @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  id             String    @id @default(uuid()) @db.Uuid
+  organizationId String    @db.Uuid
+  userId         String    @db.Uuid
+  roleId         String    @db.Uuid
+  hospitalId     String?   @db.Uuid
+  createdAt      DateTime  @default(now())
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role           Role      @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  hospital       Hospital? @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
 
   @@index([organizationId, userId])
   @@index([roleId])
@@ -312,38 +312,42 @@ model RefreshSession {
 }
 
 model Hospital {
-  id               String                @id @default(uuid()) @db.Uuid
-  organizationId   String                @db.Uuid
-  code             String
-  name             String
-  address          String?
-  contactName      String?
-  contactEmail     String?
-  status           HospitalStatus          @default(DRAFT)
-  timezone         String                @default("Africa/Lagos")
-  currency         String                @default("NGN")
-  paymentTermsDays Int                   @default(30)
-  gracePeriodDays  Int                   @default(0)
-  openedAt         DateTime?             @db.Date
-  notes            String?
-  createdAt        DateTime              @default(now())
-  updatedAt        DateTime              @updatedAt
-  organization     Organization          @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  departments      Department[]
-  paymentChannels  PaymentChannel[]
-  agreements       CommercialAgreement[]
-  chargeRules      ChargeRule[]
-  assignments      UserRoleAssignment[]
-  importBatches    ImportBatch[]
-  reports          RevenueReport[]
-  chargeRuns       ChargeRun[]
-  receivables      Receivable[]
-  payments         Payment[]
-  ledgerEntries    LedgerEntry[]
-  auditEvents      AuditEvent[]
-  adjustments      Adjustment[]
-  disputes         Dispute[]
-  openingBalances  OpeningBalance[]
+  id                  String                @id @default(uuid()) @db.Uuid
+  organizationId      String                @db.Uuid
+  code                String
+  name                String
+  address             String?
+  contactName         String?
+  contactEmail        String?
+  status              HospitalStatus        @default(DRAFT)
+  timezone            String                @default("Africa/Lagos")
+  currency            String                @default("NGN")
+  paymentTermsDays    Int                   @default(30)
+  gracePeriodDays     Int                   @default(0)
+  openedAt            DateTime?             @db.Date
+  notes               String?
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+  organization        Organization          @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  departments         Department[]
+  paymentChannels     PaymentChannel[]
+  agreements          CommercialAgreement[]
+  chargeRules         ChargeRule[]
+  assignments         UserRoleAssignment[]
+  importBatches       ImportBatch[]
+  reports             RevenueReport[]
+  chargeRuns          ChargeRun[]
+  receivables         Receivable[]
+  payments            Payment[]
+  ledgerEntries       LedgerEntry[]
+  auditEvents         AuditEvent[]
+  adjustments         Adjustment[]
+  disputes            Dispute[]
+  openingBalances     OpeningBalance[]
+  /// One percentage for the whole hospital, or one per department (D: commission mode).
+  commissionMode      CommissionMode        @default(UNIFORM)
+  /// Reports whose period starts on or after this date follow the mode above.
+  commissionModeSince DateTime?             @db.Date
 
   @@unique([organizationId, code])
   @@index([organizationId, status])
@@ -351,17 +355,18 @@ model Hospital {
 
 model Department {
   id          String            @id @default(uuid()) @db.Uuid
-  hospitalId    String            @db.Uuid
+  hospitalId  String            @db.Uuid
   code        String
   name        String
   isActive    Boolean           @default(true)
   createdAt   DateTime          @default(now())
   updatedAt   DateTime          @updatedAt
-  hospital      Hospital            @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  hospital    Hospital          @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
   aliases     DepartmentAlias[]
   rules       ChargeRule[]
   lines       RevenueLine[]
   chargeLines ChargeLine[]
+  kind        RevenueType       @default(COLLECTION)
 
   @@unique([hospitalId, code])
 }
@@ -377,16 +382,17 @@ model DepartmentAlias {
 
 model PaymentChannel {
   id          String                @id @default(uuid()) @db.Uuid
-  hospitalId    String                @db.Uuid
+  hospitalId  String                @db.Uuid
   code        String
   name        String
   isActive    Boolean               @default(true)
   createdAt   DateTime              @default(now())
   updatedAt   DateTime              @updatedAt
-  hospital      Hospital                @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  hospital    Hospital              @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
   aliases     PaymentChannelAlias[]
   chargeRules ChargeRule[]
   chargeLines ChargeLine[]
+  kind        RevenueType           @default(COLLECTION)
 
   @@unique([hospitalId, code])
 }
@@ -402,7 +408,7 @@ model PaymentChannelAlias {
 
 model CommercialAgreement {
   id            String       @id @default(uuid()) @db.Uuid
-  hospitalId      String       @db.Uuid
+  hospitalId    String       @db.Uuid
   name          String
   effectiveFrom DateTime     @db.Date
   effectiveTo   DateTime?    @db.Date
@@ -410,13 +416,13 @@ model CommercialAgreement {
   notes         String?
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
-  hospital        Hospital       @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  hospital      Hospital     @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
   chargeRules   ChargeRule[]
 }
 
 model ChargeRule {
   id               String               @id @default(uuid()) @db.Uuid
-  hospitalId         String               @db.Uuid
+  hospitalId       String               @db.Uuid
   agreementId      String?              @db.Uuid
   departmentId     String?              @db.Uuid
   paymentChannelId String?              @db.Uuid
@@ -430,7 +436,7 @@ model ChargeRule {
   isActive         Boolean              @default(true)
   createdAt        DateTime             @default(now())
   updatedAt        DateTime             @updatedAt
-  hospital           Hospital               @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  hospital         Hospital             @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
   agreement        CommercialAgreement? @relation(fields: [agreementId], references: [id], onDelete: Restrict)
   department       Department?          @relation(fields: [departmentId], references: [id], onDelete: Restrict)
   paymentChannel   PaymentChannel?      @relation(fields: [paymentChannelId], references: [id], onDelete: Restrict)
@@ -445,7 +451,7 @@ model ChargeRule {
 model ImportBatch {
   id                 String         @id @default(uuid()) @db.Uuid
   organizationId     String         @db.Uuid
-  hospitalId           String         @db.Uuid
+  hospitalId         String         @db.Uuid
   kind               ImportKind     @default(REVENUE_REPORT)
   status             ImportStatus   @default(DRAFT)
   fileName           String?
@@ -466,10 +472,11 @@ model ImportBatch {
   createdAt          DateTime       @default(now())
   updatedAt          DateTime       @updatedAt
   organization       Organization   @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  hospital             Hospital         @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  hospital           Hospital       @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
   createdBy          User           @relation(fields: [createdById], references: [id])
   committedReport    RevenueReport? @relation("CommittedReport", fields: [committedReportId], references: [id], onDelete: Restrict)
   sourceReport       RevenueReport? @relation("ImportSource")
+  revenueType        RevenueType    @default(COLLECTION)
 
   @@index([organizationId, hospitalId, status])
   @@index([fileHash])
@@ -478,7 +485,7 @@ model ImportBatch {
 model RevenueReport {
   id                   String        @id @default(uuid()) @db.Uuid
   organizationId       String        @db.Uuid
-  hospitalId             String        @db.Uuid
+  hospitalId           String        @db.Uuid
   periodStart          DateTime      @db.Date
   periodEnd            DateTime      @db.Date
   reportDate           DateTime      @db.Date
@@ -498,12 +505,13 @@ model RevenueReport {
   createdAt            DateTime      @default(now())
   updatedAt            DateTime      @updatedAt
   organization         Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  hospital               Hospital        @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  hospital             Hospital      @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
   createdBy            User          @relation("ReportCreator", fields: [createdById], references: [id])
   varianceApprovedBy   User?         @relation("ReportVarianceApprover", fields: [varianceApprovedById], references: [id], onDelete: Restrict)
   importBatch          ImportBatch?  @relation("ImportSource", fields: [importBatchId], references: [id], onDelete: Restrict)
   committedBatch       ImportBatch?  @relation("CommittedReport")
   lines                RevenueLine[]
+  revenueType          RevenueType   @default(COLLECTION)
 
   @@index([organizationId, hospitalId, periodEnd])
 }
@@ -527,7 +535,7 @@ model RevenueLine {
 model ChargeRun {
   id             String          @id @default(uuid()) @db.Uuid
   organizationId String          @db.Uuid
-  hospitalId       String          @db.Uuid
+  hospitalId     String          @db.Uuid
   periodStart    DateTime        @db.Date
   periodEnd      DateTime        @db.Date
   asOf           DateTime        @db.Date
@@ -543,7 +551,7 @@ model ChargeRun {
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
   organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  hospital         Hospital          @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  hospital       Hospital        @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
   createdBy      User            @relation("ChargeCreator", fields: [createdById], references: [id])
   approvedBy     User?           @relation("ChargeApprover", fields: [approvedById], references: [id])
   lines          ChargeLine[]
@@ -579,7 +587,7 @@ model ChargeLine {
 model Receivable {
   id              String              @id @default(uuid()) @db.Uuid
   organizationId  String              @db.Uuid
-  hospitalId        String              @db.Uuid
+  hospitalId      String              @db.Uuid
   chargeLineId    String?             @unique @db.Uuid
   chargeRunId     String?             @unique @db.Uuid
   reference       String              @unique
@@ -592,7 +600,7 @@ model Receivable {
   createdAt       DateTime            @default(now())
   updatedAt       DateTime            @updatedAt
   organization    Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  hospital          Hospital              @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  hospital        Hospital            @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
   chargeLine      ChargeLine?         @relation(fields: [chargeLineId], references: [id], onDelete: Restrict)
   chargeRun       ChargeRun?          @relation(fields: [chargeRunId], references: [id], onDelete: Restrict)
   ledgerEntries   LedgerEntry[]
@@ -608,7 +616,7 @@ model Receivable {
 model LedgerEntry {
   id             String          @id @default(uuid()) @db.Uuid
   organizationId String          @db.Uuid
-  hospitalId       String          @db.Uuid
+  hospitalId     String          @db.Uuid
   receivableId   String          @db.Uuid
   type           LedgerEntryType
   debit          Decimal         @default(0) @db.Decimal(18, 2)
@@ -620,7 +628,7 @@ model LedgerEntry {
   sourceId       String?         @db.Uuid
   createdAt      DateTime        @default(now())
   organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  hospital         Hospital          @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  hospital       Hospital        @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
   receivable     Receivable      @relation(fields: [receivableId], references: [id], onDelete: Restrict)
   createdBy      User            @relation("LedgerCreator", fields: [createdById], references: [id])
 
@@ -631,7 +639,7 @@ model LedgerEntry {
 model Payment {
   id                String              @id @default(uuid()) @db.Uuid
   organizationId    String              @db.Uuid
-  hospitalId          String              @db.Uuid
+  hospitalId        String              @db.Uuid
   receiptDate       DateTime            @db.Date
   amount            Decimal             @db.Decimal(18, 2)
   unallocatedAmount Decimal             @db.Decimal(18, 2)
@@ -655,7 +663,7 @@ model Payment {
   createdAt         DateTime            @default(now())
   updatedAt         DateTime            @updatedAt
   organization      Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  hospital            Hospital              @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  hospital          Hospital            @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
   createdBy         User                @relation("PaymentCreator", fields: [createdById], references: [id])
   allocations       PaymentAllocation[]
 
@@ -684,7 +692,7 @@ model PaymentAllocation {
 model AuditEvent {
   id             String       @id @default(uuid()) @db.Uuid
   organizationId String       @db.Uuid
-  hospitalId       String?      @db.Uuid
+  hospitalId     String?      @db.Uuid
   actorId        String?      @db.Uuid
   action         String
   targetType     String
@@ -695,7 +703,7 @@ model AuditEvent {
   correlationId  String?
   createdAt      DateTime     @default(now())
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  hospital         Hospital?      @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  hospital       Hospital?    @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
   actor          User?        @relation("ActorAudit", fields: [actorId], references: [id], onDelete: Restrict)
 
   @@index([organizationId, createdAt])
@@ -739,7 +747,7 @@ enum DisputeStatus {
 model Adjustment {
   id             String         @id @default(uuid()) @db.Uuid
   organizationId String         @db.Uuid
-  hospitalId       String         @db.Uuid
+  hospitalId     String         @db.Uuid
   receivableId   String         @db.Uuid
   type           AdjustmentType
   amount         Decimal        @db.Decimal(18, 2)
@@ -753,7 +761,7 @@ model Adjustment {
   decisionNote   String?
   disputeId      String?        @db.Uuid
   organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  hospital         Hospital         @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  hospital       Hospital       @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
   receivable     Receivable     @relation(fields: [receivableId], references: [id], onDelete: Restrict)
   createdBy      User           @relation("AdjustmentCreator", fields: [createdById], references: [id], onDelete: Restrict)
   decidedBy      User?          @relation("AdjustmentDecider", fields: [decidedById], references: [id], onDelete: Restrict)
@@ -766,7 +774,7 @@ model Adjustment {
 model Dispute {
   id             String        @id @default(uuid()) @db.Uuid
   organizationId String        @db.Uuid
-  hospitalId       String        @db.Uuid
+  hospitalId     String        @db.Uuid
   receivableId   String        @db.Uuid
   amount         Decimal       @db.Decimal(18, 2)
   reason         String
@@ -778,7 +786,7 @@ model Dispute {
   resolutionNote String?
   adjustmentId   String?       @db.Uuid
   organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  hospital         Hospital        @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  hospital       Hospital      @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
   receivable     Receivable    @relation(fields: [receivableId], references: [id], onDelete: Restrict)
   raisedBy       User          @relation("DisputeRaiser", fields: [raisedById], references: [id], onDelete: Restrict)
   resolvedBy     User?         @relation("DisputeResolver", fields: [resolvedById], references: [id], onDelete: Restrict)
@@ -792,7 +800,7 @@ model Dispute {
 model OpeningBalance {
   id             String         @id @default(uuid()) @db.Uuid
   organizationId String         @db.Uuid
-  hospitalId       String         @db.Uuid
+  hospitalId     String         @db.Uuid
   asAt           DateTime       @db.Date
   amount         Decimal        @db.Decimal(18, 2)
   dueDate        DateTime       @db.Date
@@ -805,10 +813,21 @@ model OpeningBalance {
   decidedAt      DateTime?
   decisionNote   String?
   organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  hospital         Hospital         @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  hospital       Hospital       @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
   receivable     Receivable?    @relation(fields: [receivableId], references: [id], onDelete: Restrict)
   createdBy      User           @relation("OpeningCreator", fields: [createdById], references: [id], onDelete: Restrict)
   decidedBy      User?          @relation("OpeningDecider", fields: [decidedById], references: [id], onDelete: Restrict)
 
   @@index([organizationId, hospitalId, status])
+}
+
+/// COLLECTION: money collected by department and channel. SCHEME: HMO and NHIS bills by provider.
+enum RevenueType {
+  COLLECTION
+  SCHEME
+}
+
+enum CommissionMode {
+  UNIFORM
+  PER_DEPARTMENT
 }

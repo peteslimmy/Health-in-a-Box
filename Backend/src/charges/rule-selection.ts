@@ -90,6 +90,22 @@ export function pickRule<R extends SelectableRule>(
   return undefined;
 }
 
+/**
+ * The rule for one revenue line, honouring the hospital's commission mode.
+ * - Scheme (HMO/NHIS) providers are not departments: they take the hospital's general rate.
+ * - Where the hospital charges per department, a collection department needs its own rate; the
+ *   general rate never fills the gap silently.
+ */
+export function pickRuleFor<R extends SelectableRule>(
+  lookup: RuleLookup<R>,
+  line: { departmentId: string; scheme: boolean; perDepartment: boolean },
+  channelId: string | null,
+): R | undefined {
+  const rule = pickRule(lookup, line.scheme ? '-' : line.departmentId, channelId);
+  if (line.perDepartment && !line.scheme && rule && rule.departmentId === null) return undefined;
+  return rule;
+}
+
 /** True when a straddling rule would have applied to this department/channel. */
 export function hasStraddlingRule<R extends SelectableRule>(
   straddling: R[],

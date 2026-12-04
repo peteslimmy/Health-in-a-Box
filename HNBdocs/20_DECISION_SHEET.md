@@ -95,3 +95,19 @@ The business owner answered the open points in `24_MODULE_REPORT_AND_INSIGHT_GAP
 | D-204 | True collection rate | **Collection rate** = amount of receivables that fell due in the period and was **settled within 30 days after its due date** ÷ amount that fell due in the period. Shown only for periods whose 30-day window has closed; recent periods show "to date" (settled so far ÷ fell due) clearly labelled. The 30 days is a configurable organisation setting. Cash received in a month divided by charges in the same month is renamed "Cash received vs charges posted" and is not called a collection rate. | Measures performance against a defined population, as the review required. |
 | D-205 | A report's printed totals do not agree with its channel figures (for example department totals exceeding the channels by 106,500) | **Hold the upload; never adjust.** Ask the centre for a corrected report or the missing channel. If the centre confirms in writing that the difference is a real receipt through a channel the report does not itemise, add that channel to the centre and have the centre re-issue the report with it. A future exception path may accept a stated variance only with a reason, a second approver, an audit event, and exclusion of the variance from the service-charge base until resolved. | Keeps the ledger traceable; money without a channel cannot be charged under channel rules. |
 | D-206 | Demo data versus real data | Real reports go to **their own centre** (the sample report belongs to University of Abuja Teaching Hospital, Gwagwalada, not the demo "Abuja Central Centre"). Committed financial records are never deleted, so demo records are not removed from a live database: production runs without the demo seed, and a development database may be reset and re-seeded as a whole. | Immutability of posted records; prevents demo figures mixing into real reports. |
+
+---
+
+## H. Commission by department and scheme revenue (2026-12-04)
+
+Requested by the business owner. D-301 and D-302 are the owner's instructions; the others are working rules chosen while building and are open to correction.
+
+| ID | Question | Decision | Status |
+|---|---|---|---|
+| D-301 | Is the commission the same across a hospital? | Not always. Creating a hospital asks: **same percentage across the hospital, or a percentage per department**. The per-department rates are maintained department by department. | Owner |
+| D-302 | Is there a second kind of revenue? | Yes: **scheme** revenue (HMO and NHIS), uploaded as its own file. Its commission is the **general rate agreed with the hospital**. | Owner |
+| D-303 | Who may change a percentage? | Super admin only, as for all hospital configuration. | Kept from the existing rule |
+| D-304 | When does a changed percentage apply? | From a stated date. Earlier periods keep the old rate and posted charges never change. A rate already used in a charge run cannot be replaced from its own start date. | Proposed |
+| D-305 | A department has no percentage in a per-department hospital | Charge calculation is **blocked** and names the department. The general rate never fills the gap. | Proposed |
+| D-306 | How do the two revenue types interact? | They are tracked separately: duplicate, overlapping and omitted days are judged within each type, and only collection reports count towards late reporting. | Proposed |
+| D-307 | When is commission on scheme bills earned: when billed, or when the scheme pays? | **When billed**: it is charged on the amount of the committed scheme report, whether or not the scheme has paid. | Owner (2026-12-04) |

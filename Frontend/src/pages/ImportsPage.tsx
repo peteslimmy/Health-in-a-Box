@@ -55,11 +55,12 @@ export function ImportsPage() {
         {query.data && query.data.items.length > 0 && (
           <>
             <Table caption="Revenue imports">
-              <thead><tr><Th>File</Th><Th>Hospital</Th><Th>Period</Th><Th numeric>Rows</Th><Th numeric>Reported total</Th><Th>Status</Th><Th>Uploaded by</Th><Th>Uploaded</Th></tr></thead>
+              <thead><tr><Th>File</Th><Th>Type</Th><Th>Hospital</Th><Th>Period</Th><Th numeric>Rows</Th><Th numeric>Reported total</Th><Th>Status</Th><Th>Uploaded by</Th><Th>Uploaded</Th></tr></thead>
               <tbody>
                 {query.data.items.map((batch) => (
                   <tr key={batch.id} className="hover:bg-slate-50">
                     <Td><Link className="font-medium text-brand-700 hover:underline" to={`/imports/${batch.id}`}>{batch.fileName ?? batch.id.slice(0, 8)}</Link></Td>
+                    <Td>{batch.revenueType === 'SCHEME' ? 'Scheme' : 'Collections'}</Td>
                     <Td><div>{batch.hospital.name}</div><div className="text-xs text-slate-500">{batch.hospital.code}</div></Td>
                     <Td>{formatDate(batch.periodStart)} – {formatDate(batch.periodEnd)}</Td>
                     <Td numeric>{batch.rowCount}</Td>

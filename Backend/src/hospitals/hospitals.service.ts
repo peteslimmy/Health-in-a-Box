@@ -100,6 +100,7 @@ export class HospitalsService {
         gracePeriodDays: dto.gracePeriodDays,
         openedAt: dto.openedAt ? parseDate(dto.openedAt, 'openedAt') : undefined,
         notes: dto.notes,
+        commissionMode: dto.commissionMode,
       },
     });
     await this.audit.record({
@@ -110,7 +111,12 @@ export class HospitalsService {
       targetType: 'Hospital',
       targetId: hospital.id,
       summary: `Created hospital ${hospital.code}`,
-      after: { code: hospital.code, name: hospital.name, status: hospital.status },
+      after: {
+        code: hospital.code,
+        name: hospital.name,
+        status: hospital.status,
+        commissionMode: hospital.commissionMode,
+      },
     });
     return hospital;
   }

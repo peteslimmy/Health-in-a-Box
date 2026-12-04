@@ -189,7 +189,8 @@ export function ImportDetailPage() {
         title={batch.fileName ?? 'Revenue import'}
         subtitle={
           <>
-            <StatusBadge status={batch.status} /> {hospitalLabel(batch.hospital)} · {formatDate(batch.periodStart)} – {formatDate(batch.periodEnd)}
+            <StatusBadge status={batch.status} /> {batch.revenueType === 'SCHEME' ? 'Scheme (HMO & NHIS) · ' : ''}
+            {hospitalLabel(batch.hospital)} · {formatDate(batch.periodStart)} – {formatDate(batch.periodEnd)}
           </>
         }
         actions={

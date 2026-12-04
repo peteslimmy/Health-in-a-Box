@@ -11,7 +11,7 @@ import { randomUUID } from 'crypto';
 import { ChargeConfigService } from '../charges/charge-config.service';
 import { AuditService } from '../common/services/audit.service';
 import { AuthUser } from '../common/types/auth-user';
-import { allHospitalsUser } from '../testing/fixtures';
+import { superAdminUser } from '../testing/fixtures';
 
 const url = process.env.TEST_DATABASE_URL;
 const safe = !!url && /\/[^/?]*(test|scratch)[^/?]*(\?|$)/i.test(url);
@@ -39,7 +39,7 @@ maybe('exempt charge rules against a real database', () => {
         fullName: 'U',
       },
     });
-    user = { ...allHospitalsUser(person.id), organizationId: org.id };
+    user = { ...superAdminUser(person.id), organizationId: org.id };
     const hospital = await prisma.hospital.create({
       data: {
         organizationId: org.id,

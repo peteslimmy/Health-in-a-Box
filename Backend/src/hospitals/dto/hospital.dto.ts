@@ -1,5 +1,5 @@
-import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
-import { HospitalStatus } from '@prisma/client';
+import { ApiProperty, ApiPropertyOptional, OmitType, PartialType } from '@nestjs/swagger';
+import { CommissionMode, HospitalStatus } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   IsArray,
@@ -89,9 +89,20 @@ export class CreateHospitalDto {
   @IsString()
   @MaxLength(1000)
   notes?: string;
+
+  @ApiPropertyOptional({
+    enum: CommissionMode,
+    description: 'One commission percentage for the hospital, or one per department',
+  })
+  @IsOptional()
+  @IsEnum(CommissionMode)
+  commissionMode?: CommissionMode;
 }
 
-export class UpdateHospitalDto extends PartialType(CreateHospitalDto) {}
+/** The commission mode changes only through the commission endpoint, which dates and audits it. */
+export class UpdateHospitalDto extends PartialType(
+  OmitType(CreateHospitalDto, ['commissionMode'] as const),
+) {}
 
 export class HospitalQueryDto {
   @ApiPropertyOptional({ default: 1 })

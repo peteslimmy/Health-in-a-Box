@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useUser } from '../auth/AuthContext';
+import { CommissionCard } from '../components/CommissionCard';
 import {
   Button,
   Card,
@@ -27,7 +28,9 @@ import type { Agreement, HospitalDetail, ChargeRule, Department, Page } from '..
 
 type Kind = 'departments' | 'channels';
 
-function CodeNameTable({ kind, items, canEdit, hospitalId }: { kind: Kind; items: Department[]; canEdit: boolean; hospitalId: string }) {
+function CodeNameTable({ kind, items: all, canEdit, hospitalId }: { kind: Kind; items: Department[]; canEdit: boolean; hospitalId: string }) {
+  const items = all.filter((item) => item.kind !== 'SCHEME');
+  const scheme = all.filter((item) => item.kind === 'SCHEME');
   const queryClient = useQueryClient();
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState({ code: '', name: '', aliases: '' });
@@ -85,6 +88,18 @@ function CodeNameTable({ kind, items, canEdit, hospitalId }: { kind: Kind; items
             ))}
           </tbody>
         </Table>
+      )}
+      {scheme.length > 0 && (
+        <details className="mt-3 text-sm text-slate-700">
+          <summary className="cursor-pointer">
+            {kind === 'departments' ? 'Scheme providers (HMO & NHIS)' : 'Scheme bill columns'}: {scheme.length}
+          </summary>
+          <ul className="mt-1 list-disc pl-5">
+            {scheme.map((item) => (
+              <li key={item.id}>{item.name}</li>
+            ))}
+          </ul>
+        </details>
       )}
       {adding && (
         <Modal title={`Add ${noun}`} onClose={() => setAdding(false)}>
@@ -222,7 +237,7 @@ function RulesPanel({ agreement, hospital, canManage }: { agreement: Agreement; 
                 {(id) => (
                   <Select id={id} value={form.departmentId} onChange={(event) => setForm({ ...form, departmentId: event.target.value })}>
                     <option value="">Any department</option>
-                    {hospital.departments.map((department) => (
+                    {hospital.departments.filter((department) => department.kind !== 'SCHEME').map((department) => (
                       <option key={department.id} value={department.id}>
                         {department.name}
                       </option>
@@ -346,8 +361,8 @@ export function HospitalDetailPage() {
   const canManageRules = can(user, 'charge_rules.manage');
   const agreement = c.agreements.find((item) => item.id === (selectedAgreement || c.agreements[0]?.id));
   const readiness: string[] = [];
-  if (c.departments.length === 0) readiness.push('Add at least one department.');
-  if (c.paymentChannels.length === 0) readiness.push('Add at least one payment channel.');
+  if (!c.departments.some((item) => item.kind !== 'SCHEME')) readiness.push('Add at least one department.');
+  if (!c.paymentChannels.some((item) => item.kind !== 'SCHEME')) readiness.push('Add at least one payment channel.');
   if (c.agreements.length === 0) readiness.push('Add a commercial agreement with charge rules.');
 
   return (
@@ -415,6 +430,8 @@ export function HospitalDetailPage() {
         <CodeNameTable kind="departments" items={c.departments} canEdit={canUpdate} hospitalId={c.id} />
         <CodeNameTable kind="channels" items={c.paymentChannels} canEdit={canUpdate} hospitalId={c.id} />
       </div>
+
+      {can(user, 'charge_rules.read') && <CommissionCard hospitalId={c.id} />}
 
       <Card
         title="Commercial agreement and charge rules"

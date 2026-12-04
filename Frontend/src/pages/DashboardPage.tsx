@@ -443,9 +443,17 @@ export function DashboardPage() {
               operator="→"
               to={reportLink('department-channel-matrix', periodQuery)}
               footnote={
-                (m.reportedRevenue.varianceReports ?? 0) > 0 && (
-                  <Chip tone="neutral">{m.reportedRevenue.varianceReports} with approved differences</Chip>
-                )
+                <>
+                  {Number(m.reportedRevenue.schemeAmount ?? 0) > 0 && (
+                    <>
+                      <Chip tone="neutral">Collections {formatMoney(m.reportedRevenue.collectionAmount ?? '0')}</Chip>
+                      <Chip tone="neutral">Scheme {formatMoney(m.reportedRevenue.schemeAmount ?? '0')}</Chip>
+                    </>
+                  )}
+                  {(m.reportedRevenue.varianceReports ?? 0) > 0 && (
+                    <Chip tone="neutral">{m.reportedRevenue.varianceReports} with approved differences</Chip>
+                  )}
+                </>
               }
             />
             <FlowTile

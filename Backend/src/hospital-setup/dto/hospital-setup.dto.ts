@@ -7,6 +7,7 @@ import {
   IsBoolean,
   IsDateString,
   IsEmail,
+  IsIn,
   IsInt,
   IsNumber,
   IsOptional,
@@ -73,6 +74,11 @@ export class SetupHospitalDto {
   @Min(0)
   @Max(90)
   gracePeriodDays?: number;
+
+  @ApiPropertyOptional({ enum: ['UNIFORM', 'PER_DEPARTMENT'], default: 'UNIFORM' })
+  @IsOptional()
+  @IsIn(['UNIFORM', 'PER_DEPARTMENT'])
+  commissionMode?: 'UNIFORM' | 'PER_DEPARTMENT';
 }
 
 const ITEM_CODE = /^[A-Za-z0-9][A-Za-z0-9_]{1,25}$/;
@@ -92,6 +98,16 @@ export class SetupItemDto {
   @IsString()
   @Matches(ITEM_CODE, { message: 'Codes are 2 to 26 letters, digits or underscores' })
   code!: string;
+
+  @ApiPropertyOptional({
+    description: 'Departments only, when the hospital charges per department',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 4 })
+  @Min(0)
+  @Max(100)
+  ratePercent?: number;
 }
 
 export class SetupTermsDto {

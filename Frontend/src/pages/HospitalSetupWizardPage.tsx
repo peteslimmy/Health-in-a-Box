@@ -1,9 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { CommissionModeChoice } from '../components/CommissionModeChoice';
 import { Button, Card, ErrorNotice, Field, Input, Loading, Notice, PageHeader, cx } from '../components/ui';
 import { api } from '../lib/api';
 import { hospitalLabel, formatDate, formatMoney, firstOfMonthIso } from '../lib/format';
+import type { CommissionMode } from '../lib/types';
 
 type Profile = {
   source: {
@@ -29,7 +31,7 @@ type Analysis = {
   existingMatches: Array<{ id: string; code: string; name: string; reason: string }>;
 };
 type OpenDraft = { id: string; fileName: string; createdAt: string; suggestedName: string; departments: number; channels: number };
-type Item = { printedName: string; name: string; code: string; total: string; include: boolean; extra?: string };
+type Item = { printedName: string; name: string; code: string; total: string; include: boolean; extra?: string; rate?: string };
 type CommitResult = {
   hospital: { id: string; code: string; name: string; status: string };
   counts: { departments: number; channels: number };
@@ -192,6 +194,7 @@ export function HospitalSetupWizardPage() {
   const [departments, setDepartments] = useState<Item[]>([]);
   const [channels, setChannels] = useState<Item[]>([]);
   const [terms, setTerms] = useState({ enabled: false, name: '', rate: '', from: '' });
+  const [commissionMode, setCommissionMode] = useState<CommissionMode>('UNIFORM');
   const [options, setOptions] = useState({ activate: true, importNow: true });
   const [result, setResult] = useState<CommitResult | null>(null);
 
@@ -205,6 +208,7 @@ export function HospitalSetupWizardPage() {
     setChannels(
       profile.channels.map((c) => ({ printedName: c.printedHeading, name: c.name, code: c.code, total: c.total, include: true, extra: c.hasActivity ? '' : 'No amounts in this report' })),
     );
+    setCommissionMode('UNIFORM');
     setTerms({ enabled: false, name: `${(profile.source.period?.start ?? firstOfMonthIso()).slice(0, 4)} service agreement`, rate: '', from: profile.source.period?.start ?? firstOfMonthIso() });
     setStep(1);
   }
@@ -237,8 +241,14 @@ export function HospitalSetupWizardPage() {
             timezone: hospital.timezone.trim(),
             paymentTermsDays: Number(hospital.paymentTermsDays),
             gracePeriodDays: Number(hospital.gracePeriodDays),
+            commissionMode,
           },
-          departments: includedDepartments.map(({ printedName, name, code }) => ({ printedName, name: name.trim(), code })),
+          departments: includedDepartments.map(({ printedName, name, code, rate }) => ({
+            printedName,
+            name: name.trim(),
+            code,
+            ...(perDepartment && terms.enabled && rate?.trim() && { ratePercent: Number(rate) }),
+          })),
           channels: includedChannels.map(({ printedName, name, code }) => ({ printedName, name: name.trim(), code })),
           ...(terms.enabled && { terms: { agreementName: terms.name.trim(), ratePercent: Number(terms.rate), effectiveFrom: terms.from } }),
           activate: terms.enabled && options.activate,
@@ -254,6 +264,9 @@ export function HospitalSetupWizardPage() {
 
   const includedDepartments = useMemo(() => departments.filter((d) => d.include), [departments]);
   const includedChannels = useMemo(() => channels.filter((c) => c.include), [channels]);
+  const perDepartment = commissionMode === 'PER_DEPARTMENT';
+  const unrated = includedDepartments.filter((d) => !d.rate?.trim()).length;
+  const setRate = (printedName: string, rate: string) => setDepartments((items) => items.map((item) => (item.printedName === printedName ? { ...item, rate } : item)));
 
   const hospitalProblems: string[] = [];
   if (!HOSPITAL_CODE.test(hospital.code.trim())) hospitalProblems.push('The hospital code must be 2 to 20 letters, digits, dashes or underscores.');
@@ -269,6 +282,12 @@ export function HospitalSetupWizardPage() {
     if (terms.rate.trim() === '' || !Number.isFinite(rate) || rate < 0 || rate > 100) termsProblems.push('Enter the service charge as a percentage between 0 and 100.');
     if (terms.name.trim().length < 2) termsProblems.push('Name the agreement.');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(terms.from)) termsProblems.push('Choose the date the agreement starts.');
+    if (perDepartment) {
+      for (const d of includedDepartments) {
+        const value = d.rate?.trim() ?? '';
+        if (value && !(/^\d+(\.\d{1,4})?$/.test(value) && Number(value) <= 100)) termsProblems.push(`${d.name}: enter a rate from 0 to 100, up to four decimals.`);
+      }
+    }
   }
   const blockers = [[], [], hospitalProblems, departmentProblems, channelProblems, termsProblems, []] as string[][];
   const canNext = step < STEPS.length - 1 && (blockers[step] ?? []).length === 0;
@@ -434,22 +453,54 @@ export function HospitalSetupWizardPage() {
 
           {step === 5 && (
             <div className="space-y-4">
+              <CommissionModeChoice value={commissionMode} onChange={setCommissionMode} />
               <label className="flex items-start gap-2 text-sm">
                 <input type="checkbox" className="mt-1" checked={terms.enabled} onChange={(event) => setTerms({ ...terms, enabled: event.target.checked })} />
                 <span>
                   Set the service charge now
-                  <span className="block text-xs text-slate-500">One percentage that applies to every department and channel from the start date. Exceptions can be added later on the hospital page. If you skip this the hospital stays in draft.</span>
+                  <span className="block text-xs text-slate-500">{perDepartment ? 'A general rate (used for scheme bills) and a percentage for each department, from the start date.' : 'One percentage that applies to every department and channel from the start date.'} If you skip this the hospital stays in draft.</span>
                 </span>
               </label>
               {terms.enabled && (
                 <div className="grid gap-4 sm:grid-cols-3">
                   <Field label="Agreement name">{(id) => <Input id={id} value={terms.name} onChange={(event) => setTerms({ ...terms, name: event.target.value })} />}</Field>
-                  <Field label="Service charge (% of reported revenue)" hint="From the signed agreement">
+                  <Field label={perDepartment ? 'General rate (%), for scheme bills' : 'Service charge (% of reported revenue)'} hint="From the signed agreement">
                     {(id) => <Input id={id} inputMode="decimal" value={terms.rate} onChange={(event) => setTerms({ ...terms, rate: event.target.value })} />}
                   </Field>
                   <Field label="Applies from">{(id) => <Input id={id} type="date" value={terms.from} onChange={(event) => setTerms({ ...terms, from: event.target.value })} />}</Field>
                 </div>
               )}
+              {terms.enabled && perDepartment && (
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm font-medium text-slate-700">Percentage for each department</p>
+                    <Button variant="secondary" disabled={!terms.rate.trim()} onClick={() => setDepartments((items) => items.map((item) => (item.rate?.trim() ? item : { ...item, rate: terms.rate })))}>
+                      Fill blanks with the general rate
+                    </Button>
+                  </div>
+                  <div className="max-h-[28rem] overflow-auto rounded-lg border border-slate-200">
+                    <table className="min-w-full text-sm">
+                      <caption className="sr-only">Percentage for each department</caption>
+                      <tbody className="divide-y divide-slate-100">
+                        {includedDepartments.map((d) => (
+                          <tr key={d.printedName}>
+                            <td className="px-3 py-1.5">{d.name}</td>
+                            <td className="px-3 py-1.5">
+                              <Input aria-label={`Rate for ${d.name}`} inputMode="decimal" className="w-28" value={d.rate ?? ''} onChange={(event) => setRate(d.printedName, event.target.value)} />
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {unrated > 0 && (
+                    <Notice tone="warn">
+                      {unrated} department{unrated === 1 ? ' has' : 's have'} no percentage. You can set the rest on the hospital page; until then their charges cannot be calculated.
+                    </Notice>
+                  )}
+                </div>
+              )}
+              {!terms.enabled && perDepartment && <Notice tone="neutral">Department percentages can be entered later on the hospital page.</Notice>}
             </div>
           )}
 
@@ -459,7 +510,11 @@ export function HospitalSetupWizardPage() {
                 <Fact label="Hospital" value={hospital.code.toUpperCase()} hint={hospital.name} />
                 <Fact label="Departments" value={includedDepartments.length} />
                 <Fact label="Payment channels" value={includedChannels.length} />
-                <Fact label="Service charge" value={terms.enabled ? `${terms.rate}%` : 'Not set'} hint={terms.enabled ? `from ${formatDate(terms.from)}` : 'Hospital stays in draft'} />
+                <Fact
+                  label="Service charge"
+                  value={!terms.enabled ? 'Not set' : perDepartment ? 'Per department' : `${terms.rate}%`}
+                  hint={!terms.enabled ? 'Hospital stays in draft' : perDepartment ? `${includedDepartments.length - unrated} of ${includedDepartments.length} set; general ${terms.rate}%` : `from ${formatDate(terms.from)}`}
+                />
               </div>
               {terms.enabled && (
                 <div className="space-y-2 rounded-lg border border-slate-200 p-3 text-sm">

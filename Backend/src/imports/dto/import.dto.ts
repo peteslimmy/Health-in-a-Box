@@ -33,6 +33,14 @@ export class UploadImportDto {
   reportDate?: string;
 
   @ApiPropertyOptional({
+    enum: ['COLLECTION', 'SCHEME'],
+    description: 'Collection report (by department) or HMO/NHIS scheme bill (by provider)',
+  })
+  @IsOptional()
+  @IsIn(['COLLECTION', 'SCHEME'])
+  revenueType?: 'COLLECTION' | 'SCHEME';
+
+  @ApiPropertyOptional({
     description:
       'Add departments and channels found in the file that the hospital does not have yet',
   })

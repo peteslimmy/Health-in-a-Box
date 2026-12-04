@@ -67,6 +67,7 @@ export class DashboardService {
       paymentsSubmitted,
       paymentsApproved,
       draftHospitals,
+      schemeReported,
     ] = await this.prisma.$transaction([
       this.prisma.revenueReport.aggregate({
         where: { ...base, status: 'COMMITTED', periodStart: { gte: from }, periodEnd: { lte: to } },
@@ -132,6 +133,16 @@ export class DashboardService {
           ...(user.allHospitals ? {} : { id: { in: user.hospitalIds } }),
         } satisfies Prisma.HospitalWhereInput,
       }),
+      this.prisma.revenueReport.aggregate({
+        where: {
+          ...base,
+          status: 'COMMITTED',
+          revenueType: 'SCHEME',
+          periodStart: { gte: from },
+          periodEnd: { lte: to },
+        },
+        _sum: { grandTotal: true },
+      }),
     ]);
 
     // The money flow for the selected period and hospitals: what hospitals reported, what is due to
@@ -139,6 +150,8 @@ export class DashboardService {
     const expectedAmount = new Decimal(expected._sum.chargeTotal?.toString() ?? 0);
     const receivedAmount = new Decimal(received._sum.amount?.toString() ?? 0);
     const owedAmount = expectedAmount.minus(receivedAmount);
+    const reportedAll = new Decimal(reported._sum.grandTotal?.toString() ?? 0);
+    const reportedScheme = new Decimal(schemeReported._sum.grandTotal?.toString() ?? 0);
 
     return {
       currency: 'NGN',
@@ -150,6 +163,9 @@ export class DashboardService {
           basis: 'Committed reports within the period',
           amount: sum(reported._sum.grandTotal),
           count: reported._count,
+          // The amount above is both revenue types together; these two add up to it.
+          collectionAmount: moneyString(reportedAll.minus(reportedScheme)),
+          schemeAmount: moneyString(reportedScheme),
           // Reports committed although their printed totals did not add up (figures are the channel amounts).
           varianceReports: reportedWithVariance,
         },

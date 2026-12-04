@@ -290,6 +290,22 @@ export class HospitalSetupService {
       });
     }
 
+    const perDepartment = dto.hospital.commissionMode === 'PER_DEPARTMENT';
+    const rated = dto.departments.filter((item) => item.ratePercent !== undefined);
+    if (dto.channels.some((item) => item.ratePercent !== undefined)) {
+      throw new BadRequestException({
+        code: 'SETUP_INVALID',
+        message: 'Percentages are set on departments, not payment channels',
+      });
+    }
+    if (rated.length > 0 && (!perDepartment || !dto.terms)) {
+      throw new BadRequestException({
+        code: 'DEPARTMENT_RATES_NOT_ALLOWED',
+        message:
+          'Department percentages need the per-department commission option and the general terms',
+      });
+    }
+
     const code = dto.hospital.code.trim().toUpperCase();
     const name = dto.hospital.name.trim();
     const clash = await this.prisma.hospital.findFirst({
@@ -320,12 +336,14 @@ export class HospitalSetupService {
           paymentTermsDays: dto.hospital.paymentTermsDays,
           gracePeriodDays: dto.hospital.gracePeriodDays,
           status: dto.activate ? 'ACTIVE' : 'DRAFT',
+          commissionMode: dto.hospital.commissionMode,
         },
       });
+      const departmentRates: Array<{ id: string; code: string; rate: number }> = [];
       const aliasFor = (item: SetupItemDto) =>
         normalize(item.printedName) !== normalize(item.name) ? [item.printedName.trim()] : [];
       for (const item of dto.departments) {
-        await tx.department.create({
+        const department = await tx.department.create({
           data: {
             hospitalId: created.id,
             code: item.code.toUpperCase(),
@@ -333,6 +351,13 @@ export class HospitalSetupService {
             aliases: { create: aliasFor(item).map((alias) => ({ alias })) },
           },
         });
+        if (item.ratePercent !== undefined) {
+          departmentRates.push({
+            id: department.id,
+            code: department.code,
+            rate: item.ratePercent,
+          });
+        }
       }
       for (const item of dto.channels) {
         await tx.paymentChannel.create({
@@ -368,6 +393,22 @@ export class HospitalSetupService {
             isActive: true,
           },
         });
+        for (const department of departmentRates) {
+          await tx.chargeRule.create({
+            data: {
+              hospitalId: created.id,
+              agreementId,
+              departmentId: department.id,
+              name: `Commission: ${department.code}`,
+              basis: 'PERCENTAGE',
+              rate: new Prisma.Decimal(department.rate),
+              effectiveFrom,
+              priority: 0,
+              rounding: 'HALF_UP',
+              isActive: true,
+            },
+          });
+        }
       }
       await this.audit.record(
         {
@@ -385,6 +426,8 @@ export class HospitalSetupService {
             departments: dto.departments.map((d) => d.code.toUpperCase()),
             channels: dto.channels.map((c) => c.code.toUpperCase()),
             serviceChargePercent: dto.terms?.ratePercent ?? null,
+            commissionMode: created.commissionMode,
+            departmentPercents: Object.fromEntries(departmentRates.map((d) => [d.code, d.rate])),
           },
         },
         tx,

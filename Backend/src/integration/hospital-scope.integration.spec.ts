@@ -173,6 +173,9 @@ maybe('hospital scope isolation (user scoped to A, data in B)', () => {
     await prisma?.$disconnect();
   });
 
+  /** Only a super admin may configure hospitals, so scope is tested with one limited to hospital A. */
+  const scopedSuper = () => ({ ...scoped, roleCodes: ['SUPER_ADMIN'] });
+
   describe('hospitals', () => {
     it('returns the requested hospital when it is in scope, never a different one', async () => {
       const result = await hospitals.get(scoped, a.id);
@@ -190,7 +193,7 @@ maybe('hospital scope isolation (user scoped to A, data in B)', () => {
 
     it('cannot modify a hospital outside the scope', async () => {
       await expect(
-        hospitals.update(scoped, b.id, { name: 'taken over' } as never),
+        hospitals.update(scopedSuper(), b.id, { name: 'taken over' } as never),
       ).rejects.toMatchObject(notFound);
       expect((await prisma.hospital.findUniqueOrThrow({ where: { id: b.id } })).name).toBe(
         'Hospital B',
@@ -199,16 +202,18 @@ maybe('hospital scope isolation (user scoped to A, data in B)', () => {
 
     it('cannot add or edit departments and channels of a hospital outside the scope', async () => {
       await expect(
-        hospitals.addDepartment(scoped, b.id, { code: 'EVIL', name: 'Evil' } as never),
+        hospitals.addDepartment(scopedSuper(), b.id, { code: 'EVIL', name: 'Evil' } as never),
       ).rejects.toMatchObject(notFound);
       await expect(
-        hospitals.addChannel(scoped, b.id, { code: 'EVIL', name: 'Evil' } as never),
+        hospitals.addChannel(scopedSuper(), b.id, { code: 'EVIL', name: 'Evil' } as never),
       ).rejects.toMatchObject(notFound);
       await expect(
-        hospitals.updateDepartment(scoped, b.id, bDepartmentId, { name: 'Renamed' } as never),
+        hospitals.updateDepartment(scopedSuper(), b.id, bDepartmentId, {
+          name: 'Renamed',
+        } as never),
       ).rejects.toMatchObject(notFound);
       await expect(
-        hospitals.updateChannel(scoped, b.id, bChannelId, { name: 'Renamed' } as never),
+        hospitals.updateChannel(scopedSuper(), b.id, bChannelId, { name: 'Renamed' } as never),
       ).rejects.toMatchObject(notFound);
       expect(await prisma.department.count({ where: { hospitalId: b.id } })).toBe(1);
       expect(await prisma.paymentChannel.count({ where: { hospitalId: b.id } })).toBe(1);
@@ -222,14 +227,17 @@ maybe('hospital scope isolation (user scoped to A, data in B)', () => {
     it('cannot read or change agreements and rules of another hospital', async () => {
       await expect(config.listAgreements(scoped, b.id, {})).rejects.toMatchObject(notFound);
       await expect(
-        config.createAgreement(scoped, b.id, { name: 'x', effectiveFrom: '2026-01-01' } as never),
+        config.createAgreement(scopedSuper(), b.id, {
+          name: 'x',
+          effectiveFrom: '2026-01-01',
+        } as never),
       ).rejects.toMatchObject(notFound);
       await expect(
-        config.updateAgreement(scoped, bAgreementId, { name: 'x' } as never),
+        config.updateAgreement(scopedSuper(), bAgreementId, { name: 'x' } as never),
       ).rejects.toMatchObject(notFound);
       await expect(config.listRules(scoped, bAgreementId, {})).rejects.toMatchObject(notFound);
       await expect(
-        config.addRule(scoped, bAgreementId, {
+        config.addRule(scopedSuper(), bAgreementId, {
           name: 'x',
           rate: 5,
           effectiveFrom: '2026-01-01',

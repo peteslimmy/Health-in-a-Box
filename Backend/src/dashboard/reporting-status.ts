@@ -14,7 +14,8 @@ const iso = (date: Date | null | undefined) => (date ? date.toISOString().slice(
 
 /**
  * When did each active hospital last report? A committed report or an upload still waiting to be
- * committed both count (D-203). Late hospitals come first, the longest-overdue at the top.
+ * committed both count (D-203). Only collection reports count: a scheme (HMO/NHIS) bill does not
+ * show that a hospital sent its collections. Late hospitals come first, the longest-overdue at the top.
  */
 export async function loadReportingStatus(
   prisma: PrismaService,
@@ -40,7 +41,12 @@ export async function loadReportingStatus(
   const [committed, pending] = await Promise.all([
     prisma.revenueReport.groupBy({
       by: ['hospitalId'],
-      where: { organizationId: user.organizationId, hospitalId: { in: ids }, status: 'COMMITTED' },
+      where: {
+        organizationId: user.organizationId,
+        hospitalId: { in: ids },
+        status: 'COMMITTED',
+        revenueType: 'COLLECTION',
+      },
       _max: { periodEnd: true },
     }),
     prisma.importBatch.groupBy({
@@ -49,6 +55,7 @@ export async function loadReportingStatus(
         organizationId: user.organizationId,
         hospitalId: { in: ids },
         status: { in: [ImportStatus.READY_TO_COMMIT, ImportStatus.PROCESSING] },
+        revenueType: 'COLLECTION',
       },
       _max: { periodEnd: true },
     }),

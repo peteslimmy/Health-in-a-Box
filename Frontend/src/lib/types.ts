@@ -6,7 +6,29 @@ export type Page<T> = {
 export type HospitalRef = { id: string; code: string; name: string };
 export type UserRef = { id: string; fullName: string; email?: string };
 
+export type RevenueType = 'COLLECTION' | 'SCHEME';
+export type CommissionMode = 'UNIFORM' | 'PER_DEPARTMENT';
+
+export type CommissionRate = { rate: string; exempt: boolean; effectiveFrom: string; effectiveTo: string | null };
+export type CommissionDepartment = {
+  id: string;
+  code: string;
+  name: string;
+  isActive: boolean;
+  current: CommissionRate | null;
+  upcoming: CommissionRate | null;
+};
+export type CommissionState = {
+  mode: CommissionMode;
+  since: string | null;
+  asAt: string;
+  general: { current: CommissionRate | null; upcoming: CommissionRate | null };
+  departments: CommissionDepartment[];
+  channelRules: number;
+};
+
 export type Hospital = HospitalRef & {
+  commissionMode?: CommissionMode;
   status: 'DRAFT' | 'ACTIVE' | 'SUSPENDED';
   address?: string | null;
   contactName?: string | null;
@@ -19,7 +41,7 @@ export type Hospital = HospitalRef & {
   _count?: { departments: number; paymentChannels: number; receivables: number };
 };
 
-export type Department = { id: string; code: string; name: string; aliases: Array<{ id: string; alias: string }> };
+export type Department = { id: string; code: string; name: string; kind?: RevenueType; aliases: Array<{ id: string; alias: string }> };
 export type Channel = Department;
 
 export type Agreement = {
@@ -64,6 +86,7 @@ export type ImportIssue = {
 
 export type ImportBatch = {
   id: string;
+  revenueType?: RevenueType;
   status: string;
   fileName: string | null;
   periodStart: string;
@@ -248,7 +271,7 @@ export type AllocationPreview = {
   suggestion: Array<{ receivableId: string; amount: string }>;
 };
 
-export type DashboardMeasure = { label: string; basis: string; amount: string; count?: number; percentPaid?: string | null; varianceReports?: number };
+export type DashboardMeasure = { label: string; basis: string; amount: string; count?: number; percentPaid?: string | null; varianceReports?: number; collectionAmount?: string; schemeAmount?: string };
 
 export type DashboardSummary = {
   currency: string;
