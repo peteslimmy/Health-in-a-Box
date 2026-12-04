@@ -3,10 +3,32 @@ export type Page<T> = {
   meta: { page: number; pageSize: number; total: number; totalPages: number };
 };
 
-export type CentreRef = { id: string; code: string; name: string };
+export type HospitalRef = { id: string; code: string; name: string };
 export type UserRef = { id: string; fullName: string; email?: string };
 
-export type Centre = CentreRef & {
+export type RevenueType = 'COLLECTION' | 'SCHEME';
+export type CommissionMode = 'UNIFORM' | 'PER_DEPARTMENT';
+
+export type CommissionRate = { rate: string; exempt: boolean; effectiveFrom: string; effectiveTo: string | null };
+export type CommissionDepartment = {
+  id: string;
+  code: string;
+  name: string;
+  isActive: boolean;
+  current: CommissionRate | null;
+  upcoming: CommissionRate | null;
+};
+export type CommissionState = {
+  mode: CommissionMode;
+  since: string | null;
+  asAt: string;
+  general: { current: CommissionRate | null; upcoming: CommissionRate | null };
+  departments: CommissionDepartment[];
+  channelRules: number;
+};
+
+export type Hospital = HospitalRef & {
+  commissionMode?: CommissionMode;
   status: 'DRAFT' | 'ACTIVE' | 'SUSPENDED';
   address?: string | null;
   contactName?: string | null;
@@ -19,7 +41,7 @@ export type Centre = CentreRef & {
   _count?: { departments: number; paymentChannels: number; receivables: number };
 };
 
-export type Department = { id: string; code: string; name: string; aliases: Array<{ id: string; alias: string }> };
+export type Department = { id: string; code: string; name: string; kind?: RevenueType; aliases: Array<{ id: string; alias: string }> };
 export type Channel = Department;
 
 export type Agreement = {
@@ -45,7 +67,7 @@ export type ChargeRule = {
   paymentChannel: { id: string; code: string; name: string } | null;
 };
 
-export type CentreDetail = Centre & {
+export type HospitalDetail = Hospital & {
   departments: Department[];
   paymentChannels: Channel[];
   agreements: Agreement[];
@@ -64,6 +86,7 @@ export type ImportIssue = {
 
 export type ImportBatch = {
   id: string;
+  revenueType?: RevenueType;
   status: string;
   fileName: string | null;
   periodStart: string;
@@ -74,7 +97,7 @@ export type ImportBatch = {
   createdAt: string;
   createdById?: string;
   committedReportId: string | null;
-  centre: CentreRef;
+  hospital: HospitalRef;
   createdBy: UserRef;
 };
 
@@ -150,7 +173,7 @@ export type ChargeRun = {
   createdById: string;
   approvedById: string | null;
   postedAt: string | null;
-  centre: CentreRef & { currency?: string };
+  hospital: HospitalRef & { currency?: string };
   createdBy?: UserRef;
   approvedBy?: UserRef | null;
   lines: Array<ChargeLine & { receivable?: { id: string; reference: string; status: string } | null }>;
@@ -158,7 +181,7 @@ export type ChargeRun = {
 };
 
 export type ChargePreview = {
-  centre: CentreRef;
+  hospital: HospitalRef;
   periodStart: string;
   periodEnd: string;
   baseTotal: string;
@@ -180,7 +203,7 @@ export type Receivable = {
   ageingBucket: string;
   daysOverdue: number;
   asAt: string;
-  centre: CentreRef;
+  hospital: HospitalRef;
 };
 
 export type LedgerEntry = {
@@ -208,7 +231,7 @@ export type ReceivableDetail = Receivable & {
 export type AgeingSummary = {
   asAt: string;
   total: Record<string, string>;
-  centres: Array<Record<string, string> & { centreId: string; code: string; name: string }>;
+  hospitals: Array<Record<string, string> & { hospitalId: string; code: string; name: string }>;
 };
 
 export type PaymentStatus = 'DRAFT' | 'SUBMITTED' | 'APPROVED' | 'POSTED' | 'REJECTED' | 'REVERSED';
@@ -226,7 +249,7 @@ export type Payment = {
   rejectionReason: string | null;
   reversalReason: string | null;
   createdById: string;
-  centre: CentreRef & { status?: string };
+  hospital: HospitalRef & { status?: string };
   createdBy?: UserRef;
 };
 
@@ -248,7 +271,7 @@ export type AllocationPreview = {
   suggestion: Array<{ receivableId: string; amount: string }>;
 };
 
-export type DashboardMeasure = { label: string; basis: string; amount: string; count?: number; percentPaid?: string | null; varianceReports?: number };
+export type DashboardMeasure = { label: string; basis: string; amount: string; count?: number; percentPaid?: string | null; varianceReports?: number; collectionAmount?: string; schemeAmount?: string };
 
 export type DashboardSummary = {
   currency: string;
@@ -280,7 +303,7 @@ export type AuditEvent = {
   correlationId: string | null;
   createdAt: string;
   actor: UserRef | null;
-  centre: CentreRef | null;
+  hospital: HospitalRef | null;
 };
 
 export type Role = {
@@ -303,7 +326,7 @@ export type AdminUser = {
   roleAssignments: Array<{
     id: string;
     role: { id: string; code: string; name: string };
-    centre: CentreRef | null;
+    hospital: HospitalRef | null;
   }>;
 };
 
@@ -329,8 +352,8 @@ export type ReportSummary = {
   description: string;
   category: string;
   dateBasis: string | null;
-  filters: Array<'centreId' | 'from' | 'to' | 'status'>;
-  requiresCentre?: boolean;
+  filters: Array<'hospitalId' | 'from' | 'to' | 'status'>;
+  requiresHospital?: boolean;
   statuses: string[] | null;
   canExport: boolean;
 };
@@ -355,14 +378,14 @@ export type CollectionPoint = {
 export type DashboardCollection = { windowDays: number; asAt: string; series: CollectionPoint[] };
 
 export type ReportingStatusEntry = {
-  centreId: string;
+  hospitalId: string;
   code: string;
   name: string;
   lastReportEnd: string | null;
   daysSince: number | null;
   late: boolean;
 };
-export type ReportingStatusResponse = { asAt: string; lateAfterDays: number; lateCount: number; centres: ReportingStatusEntry[] };
+export type ReportingStatusResponse = { asAt: string; lateAfterDays: number; lateCount: number; hospitals: ReportingStatusEntry[] };
 
 export type ApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 
@@ -376,7 +399,7 @@ export type AdjustmentItem = {
   createdAt: string;
   decidedAt: string | null;
   decisionNote: string | null;
-  centre: CentreRef;
+  hospital: HospitalRef;
   receivable: { id: string; reference: string; balance: string };
   createdBy: UserRef;
   decidedBy: UserRef | null;
@@ -391,7 +414,7 @@ export type DisputeItem = {
   resolvedAt: string | null;
   resolutionNote: string | null;
   adjustmentId: string | null;
-  centre: CentreRef;
+  hospital: HospitalRef;
   receivable: { id: string; reference: string; balance: string };
   raisedBy: UserRef;
   resolvedBy: UserRef | null;
@@ -406,7 +429,7 @@ export type OpeningBalanceItem = {
   status: ApprovalStatus;
   createdAt: string;
   decisionNote: string | null;
-  centre: CentreRef;
+  hospital: HospitalRef;
   receivable: { id: string; reference: string } | null;
   createdBy: UserRef;
   decidedBy: UserRef | null;
@@ -417,7 +440,7 @@ export type WorkItem = {
   kind: string;
   action: string;
   title: string;
-  centre: string | null;
+  hospital: string | null;
   ageDays: number;
   severity: 'info' | 'attention' | 'urgent';
   link: string;
@@ -431,7 +454,72 @@ export type InsightItem = {
   title: string;
   detail: string;
   evidence: Array<{ label: string; value: string }>;
-  centreId: string | null;
+  hospitalId: string | null;
   link: string;
 };
 export type InsightsResponse = { asAt: string; comparedMonths: { previous: string; latest: string }; count: number; items: InsightItem[] };
+
+export type MeObservation = {
+  area: 'Reporting' | 'Revenue' | 'Service charge' | 'Collections' | 'Receivables';
+  severity: 'info' | 'attention' | 'urgent';
+  title: string;
+  detail: string;
+};
+
+export type MeChannelAmount = { code: string; name: string; amount: string; sharePct: string | null };
+
+export type MeHospital = {
+  hospitalId: string;
+  code: string;
+  name: string;
+  reportedRevenue: string;
+  chargeBase: string;
+  expectedCharge: string;
+  receipts: string;
+  outstanding: string;
+  overdue: string;
+  unallocated: string;
+  yieldPct: string | null;
+  settlementPct: string | null;
+  overdueSharePct: string | null;
+  reportsCount: number;
+  monthsReported: number;
+  lastReportEnd: string | null;
+  daysSinceReport: number | null;
+  late: boolean;
+  topChannel: MeChannelAmount | null;
+  channels: MeChannelAmount[];
+  monthly: Array<{ month: string; reportedRevenue: string; expectedCharge: string; receipts: string }>;
+  forecast: {
+    basis: string;
+    months: string[];
+    reportedRevenue: Array<string | null>;
+    expectedCharge: Array<string | null>;
+    receipts: Array<string | null>;
+  };
+  observations: MeObservation[];
+};
+
+export type MeOverview = {
+  currency: string;
+  asAt: string;
+  months: number;
+  period: { from: string; to: string };
+  totals: {
+    reportedRevenue: string;
+    chargeBase: string;
+    expectedCharge: string;
+    receipts: string;
+    outstanding: string;
+    overdue: string;
+    unallocated: string;
+    yieldPct: string | null;
+    settlementPct: string | null;
+    overdueSharePct: string | null;
+    reportsCount: number;
+    hospitalsReporting: number;
+    hospitalsInScope: number;
+  };
+  hospitals: MeHospital[];
+  channelTotals: MeChannelAmount[];
+};

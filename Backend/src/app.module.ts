@@ -9,8 +9,8 @@ import { CommonModule } from './common/common.module';
 import { AuthModule } from './auth/auth.module';
 import { HealthModule } from './health/health.module';
 import { AccessModule } from './access/access.module';
-import { CentresModule } from './centres/centres.module';
-import { CentreSetupModule } from './centre-setup/centre-setup.module';
+import { HospitalsModule } from './hospitals/hospitals.module';
+import { HospitalSetupModule } from './hospital-setup/hospital-setup.module';
 import { PlatformModule } from './platform/platform.module';
 import { UsersModule } from './users/users.module';
 import { ImportsModule } from './imports/imports.module';
@@ -22,6 +22,7 @@ import { PaymentsModule } from './payments/payments.module';
 import { ReceivablesModule } from './receivables/receivables.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { ReportsModule } from './reports/reports.module';
+import { MeModule } from './me/me.module';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { PermissionsGuard } from './common/guards/permissions.guard';
 import { CorrelationIdMiddleware } from './common/middleware/correlation-id.middleware';
@@ -40,8 +41,8 @@ import { CorrelationIdMiddleware } from './common/middleware/correlation-id.midd
     AccessModule,
     AuthModule,
     HealthModule,
-    CentresModule,
-    CentreSetupModule,
+    HospitalsModule,
+    HospitalSetupModule,
     PlatformModule,
     UsersModule,
     ImportsModule,
@@ -51,6 +52,7 @@ import { CorrelationIdMiddleware } from './common/middleware/correlation-id.midd
     ReceivablesModule,
     DashboardModule,
     ReportsModule,
+    MeModule,
     AdjustmentsModule,
     WorkQueueModule,
   ],

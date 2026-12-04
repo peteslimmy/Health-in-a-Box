@@ -31,7 +31,7 @@ export type ParseResult = {
   grandTotal: string;
   channelTotal: string;
   rows: Array<Record<string, unknown>>;
-  /** Names in the file that the centre does not have yet (so they can be added after review). */
+  /** Names in the file that the hospital does not have yet (so they can be added after review). */
   unmatched: { departments: string[]; channels: string[] };
 };
 
@@ -45,7 +45,23 @@ export const DEPARTMENT_HEADERS = new Set([
   'dept',
   'department name',
 ]);
-export const TOTAL_HEADERS = new Set(['total', 'total amount', 'grand total', 'amount']);
+/** Scheme bills list one HMO or NHIS provider per row; these headings count only beside bill columns. */
+const SCHEME_NAME_HEADERS = new Set([
+  'name',
+  'hmo',
+  'hmo name',
+  'scheme',
+  'scheme name',
+  'provider',
+]);
+
+export const TOTAL_HEADERS = new Set([
+  'total',
+  'total amount',
+  'grand total',
+  'amount',
+  'total bill',
+]);
 export const FOOTER_LABELS = new Set([
   'grand total',
   'grandtotal',
@@ -126,7 +142,10 @@ export class RevenueParserService {
 
     const headerRow = rows[0].map((cell) => cellText(cell));
     const columns = headerRow.map((header) => normalize(header));
-    const departmentIndex = columns.findIndex((column) => DEPARTMENT_HEADERS.has(column));
+    const schemeBill = columns.some((column) => /\bbill\b/.test(column));
+    const departmentIndex = columns.findIndex(
+      (column) => DEPARTMENT_HEADERS.has(column) || (schemeBill && SCHEME_NAME_HEADERS.has(column)),
+    );
     if (departmentIndex === -1) {
       return {
         lines: [],
@@ -330,7 +349,7 @@ export class RevenueParserService {
           row: rowNumber,
           field: 'department',
           code: 'UNKNOWN_DEPARTMENT',
-          message: `Department "${rawDepartment}" is not configured for this centre`,
+          message: `Department "${rawDepartment}" is not configured for this hospital`,
         });
         continue;
       }

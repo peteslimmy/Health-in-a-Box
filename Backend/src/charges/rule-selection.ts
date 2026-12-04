@@ -2,7 +2,7 @@
  * Pure rule-selection helpers for the service-charge engine.
  *
  * Decisions implemented (D-002 / D-003 / FR-REV-004):
- *  - precedence: department+channel > department > channel > centre default;
+ *  - precedence: department+channel > department > channel > hospital default;
  *  - a rule is only usable for a report when it is effective for the report's WHOLE period.
  *    A report that straddles a rate change must be split by period rather than silently
  *    charged at one of the two rates, and the caller cannot pick a rate with an "as-of" date.
@@ -88,6 +88,22 @@ export function pickRule<R extends SelectableRule>(
     if (rule) return rule;
   }
   return undefined;
+}
+
+/**
+ * The rule for one revenue line, honouring the hospital's commission mode.
+ * - Scheme (HMO/NHIS) providers are not departments: they take the hospital's general rate.
+ * - Where the hospital charges per department, a collection department needs its own rate; the
+ *   general rate never fills the gap silently.
+ */
+export function pickRuleFor<R extends SelectableRule>(
+  lookup: RuleLookup<R>,
+  line: { departmentId: string; scheme: boolean; perDepartment: boolean },
+  channelId: string | null,
+): R | undefined {
+  const rule = pickRule(lookup, line.scheme ? '-' : line.departmentId, channelId);
+  if (line.perDepartment && !line.scheme && rule && rule.departmentId === null) return undefined;
+  return rule;
 }
 
 /** True when a straddling rule would have applied to this department/channel. */

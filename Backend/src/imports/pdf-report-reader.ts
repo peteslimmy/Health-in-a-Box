@@ -18,6 +18,8 @@ export type PdfReportData = {
   pages: number;
   /** Text that was read but is not financial data (titles, page furniture, signature lines). */
   ignoredLines: string[];
+  /** What the file looks like it holds, from its title block and column headings. */
+  revenueType?: 'COLLECTION' | 'SCHEME';
 };
 
 export const MAX_PDF_PAGES = 50;
@@ -85,7 +87,9 @@ function columnsFromHeading(line: Line): Column[] {
 }
 
 const isHeading = (line: Line) =>
-  /revenue\s+department|^s\/?\s*n\b.*department/i.test(lineText(line));
+  /revenue\s+department|^s\/?\s*n\b.*department|^s\/?\s*n\b.*\bname\b.*\bbill\b/i.test(
+    lineText(line),
+  );
 
 function columnIndex(columns: Column[], x: number): number {
   let index = 0;
@@ -109,6 +113,7 @@ export function layoutToTable(pages: TextItem[][]): PdfReportData {
   let columns: Column[] | null = null;
   const body: string[][] = [];
   let finished = false;
+  let schemeMarker = false;
 
   for (const pageItems of pages) {
     for (const line of toLines(pageItems)) {
@@ -122,10 +127,12 @@ export function layoutToTable(pages: TextItem[][]): PdfReportData {
           columns = columnsFromHeading(line);
           continue;
         }
+        // "Between 25/9/2026 and 25/10/2026" (collections) or "FROM 1/1/2026 TO 17/10/2026" (scheme bills).
         const between =
-          /between\s*:?\s*(\d{1,2})\/(\d{1,2})\/(\d{4})\s*and\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/i.exec(
+          /(?:between|from)\s*:?\s*(\d{1,2})\/(\d{1,2})\/(\d{4})\s*(?:and|to)\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/i.exec(
             text,
           );
+        if (/\b(nhis|hmo|scheme)\b/i.test(text)) schemeMarker = true;
         if (between) {
           const start = dmyToIso(between[1], between[2], between[3]);
           const end = dmyToIso(between[4], between[5], between[6]);
@@ -190,6 +197,10 @@ export function layoutToTable(pages: TextItem[][]): PdfReportData {
     printedAt,
     pages: pages.length,
     ignoredLines: ignored.slice(0, 50),
+    revenueType:
+      schemeMarker || header.some((heading) => /\b(in|out)[\s-]*patient\b/i.test(heading))
+        ? 'SCHEME'
+        : 'COLLECTION',
   };
 }
 

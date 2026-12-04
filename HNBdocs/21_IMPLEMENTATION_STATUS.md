@@ -258,6 +258,19 @@ Screen: **Control > Platform settings** (`/admin/platform`). Backend: `Backend/s
 | Tests | 11 rule tests for who may sign in, 14 for the domain list and images, 39 for the platform service and rules, 6 for account creation and role changes, 3 for sign-in, 11 frontend tests, and 5 against a real database (the Gmail constraint, the policy following the list, images stored byte for byte, the encrypted password). Checked live: Gmail refused on the list, a Gmail address refused for an Administrator, an unapproved domain refused, an Administrator refused on every platform route, access ended on removing the domain and restored on re-approving it, the password absent from every response, and the public branding served. |
 | Not built | Sending any email from the application (alerts, password reset, invitations); a per-user invitation flow; sub-domain wildcards; a dark-mode logo; per-centre branding. In-memory caching means a second API instance sees a domain change within 15 seconds. |
 
+## 5j. Commission by department and scheme (HMO and NHIS) revenue (2026-12-04)
+
+| Item | Behaviour |
+|---|---|
+| Commission mode | Asked on the new-hospital form and in the set-up wizard (where each department's percentage can be entered at once). Changed in the **Commission** section of the hospital page: general rate, one row per department with a rate or exemption, and the date the change applies from. API: `GET`/`PUT /hospitals/:id/commission` (read `charge_rules.read`; write `charge_rules.manage` and super admin). Rates are ordinary dated charge rules; audited as `COMMISSION_UPDATED`. |
+| Per-department hospitals | For reports starting on or after the date the mode took effect, a collection department needs its own rate or exemption; otherwise calculation stops with `RULE_MISSING`. A rate already used by a charge run cannot be replaced from its start date (`RATE_ALREADY_USED`). |
+| Revenue types | `COLLECTION` and `SCHEME` on imports and reports. The upload form asks which; a PDF that looks like the other type is refused (`REVENUE_TYPE_MISMATCH`). HMO and NHIS providers and the in-patient and out-patient columns are stored apart from departments and payment channels (`kind`). |
+| Scheme charges | Always the hospital's general rate. Charge runs can include both types. |
+| Reports and dashboard | New report **Scheme revenue (HMO and NHIS)**. Department, channel and matrix reports show collections only. Registers and departmental earnings state the type. The dashboard's reported revenue is the total of both, with the split shown when there is scheme revenue. Hospital comparison and concentration include both and say so. Only collections count towards late reporting. |
+| Sample files | The UUTH scheme bill (1 Jan to 17 Oct 2026) reads as 35 providers. Its printed total, 14,255,311.28, is 0.02 below the sum of its rows, 14,255,311.30, so it is held until an approver accepts the difference (5h); it is then charged on 14,255,311.30. The UATH collection report is still held for its own differences (printed 380,427,289.29, channels 380,320,789.29). Both were run end to end on a throw-away database. |
+| Database | Migration `20261204090000_revenue_types_and_commission_mode`, applied to the development database on 2026-12-04. Existing hospitals are marked as one rate; department rules they already have keep applying. |
+| Not built | Recording what a scheme actually pays against what it was billed; separate commission rates per scheme provider; the "My overview" screen does not yet separate the two types. |
+
 ## 6. Deviations from the specification (to be resolved)
 
 | # | Built | Specified | Suggested resolution |

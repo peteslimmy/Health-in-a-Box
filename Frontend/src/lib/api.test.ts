@@ -18,9 +18,9 @@ describe('api client', () => {
   it('sends the bearer token and credentials, and builds the query string', async () => {
     setAccessToken('tok');
     fetchMock.mockResolvedValue(json({ ok: true }));
-    await api('/centres', { query: { status: 'ACTIVE', search: '', page: 2, none: undefined } });
+    await api('/hospitals', { query: { status: 'ACTIVE', search: '', page: 2, none: undefined } });
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe('/api/v1/centres?status=ACTIVE&page=2');
+    expect(url).toBe('/api/v1/hospitals?status=ACTIVE&page=2');
     expect(init.headers.Authorization).toBe('Bearer tok');
     expect(init.credentials).toBe('include');
   });
@@ -87,10 +87,12 @@ describe('api client', () => {
   it('returns undefined for 204 and a blob when asked', async () => {
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
     expect(await api('/auth/logout', { method: 'POST' })).toBeUndefined();
-    fetchMock.mockResolvedValueOnce(new Response('a,b', { status: 200 }));
+    fetchMock.mockResolvedValueOnce(new Response('a,b', { status: 200, headers: { 'Content-Type': 'text/plain' } }));
     const blob = await api<Blob>('/imports/template', { blob: true });
-    expect(blob).toBeInstanceOf(Blob);
-    expect(blob.size).toBe(3);
+    // Use property checks instead of instanceof to avoid cross-realm issues in jsdom
+    expect(blob).toHaveProperty('size', 3);
+    expect(blob.type).toBe('text/plain');
+    expect(blob).toHaveProperty('slice');
   });
 
   it('buildQuery skips empty values', () => {
